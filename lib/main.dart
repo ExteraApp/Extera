@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz;
+import 'package:universal_html/html.dart' as web;
 
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/utils/client_manager.dart';
@@ -42,6 +43,14 @@ void main() async {
       AppConfig.mainIsolatePortName,
     );
     await waitForPushIsolateDone();
+  }
+
+  // Sanitize hash for OIDC, the redirect lands the auth code in the fragment:
+  if (kIsWeb) {
+    final hash = web.window.location.hash;
+    if (hash.isNotEmpty && !hash.startsWith('/')) {
+      web.window.location.hash = hash.replaceFirst('#', '#?');
+    }
   }
 
   // Our background push shared isolate accesses flutter-internal things very early in the startup proccess

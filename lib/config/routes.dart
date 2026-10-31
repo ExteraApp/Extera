@@ -22,7 +22,7 @@ import 'package:extera_next/pages/chat_threads/chat_threads.dart';
 import 'package:extera_next/pages/chat_widgets/chat_widgets.dart';
 import 'package:extera_next/pages/device_settings/device_settings.dart';
 import 'package:extera_next/pages/explore_rooms/explore_rooms.dart';
-import 'package:extera_next/pages/intro/intro_page.dart';
+import 'package:extera_next/pages/intro/intro_page_presenter.dart';
 import 'package:extera_next/pages/invitation_selection/invitation_selection.dart';
 import 'package:extera_next/pages/login/login.dart';
 import 'package:extera_next/pages/new_group/new_group.dart';
@@ -85,7 +85,7 @@ abstract class AppRoutes {
     GoRoute(
       path: '/home',
       pageBuilder: (context, state) =>
-          defaultPageBuilder(context, state, const IntroPage()),
+          defaultPageBuilder(context, state, const IntroPagePresenter()),
       redirect: loggedInRedirect,
       routes: [
         GoRoute(
@@ -140,7 +140,7 @@ abstract class AppRoutes {
       path: '/addaccount',
       redirect: loggedOutRedirect,
       pageBuilder: (context, state) =>
-          defaultPageBuilder(context, state, const IntroPage()),
+          defaultPageBuilder(context, state, const IntroPagePresenter()),
       routes: [
         GoRoute(
           path: 'sign_in',

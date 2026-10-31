@@ -80,7 +80,7 @@ enum AppSettings<T> {
   ),
   website<String>('xyz.extera.website', 'https://extera.xyz'),
   defaultHomeserver<String>('xyz.extera.default_hs', 'extera.xyz'),
-  enableMatrixNativeOIDC<bool>('xyz.extera.enable_matrix_native_oidc', false),
+  enableMatrixNativeOIDC<bool>('xyz.extera.enable_matrix_native_oidc', true),
   systemFont<bool>('xyz.extera.systemFont', false),
   translationTargetLanguage<String>('xyz.extera.translationTargetLanguage', ''),
   latexMath<bool>('xyz.extera.latexMath', false),
