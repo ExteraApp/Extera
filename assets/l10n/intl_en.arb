@@ -965,6 +965,10 @@
     "@customEmojisAndStickers": {},
     "customEmojisAndStickersBody": "Add or share custom emojis or stickers which can be used in any chat.",
     "@customEmojisAndStickersBody": {},
+    "clearRecentEmojis": "Clear recent emojis",
+    "@clearRecentEmojis": {},
+    "clearRecentEmojisConfirmation": "Clear the recent emoji history for this account?",
+    "@clearRecentEmojisConfirmation": {},
     "emoteShortcode": "Emote shortcode",
     "@emoteShortcode": {
         "type": "String",
