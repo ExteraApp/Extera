@@ -14,6 +14,7 @@ import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/utils/stream_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/public_room_dialog.dart';
@@ -65,9 +66,10 @@ class _LastMessageSubtitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lastEvent = joinedRoom.lastEvent;
+    final lastEvent = joinedRoom.previewLastEvent;
     final ownMessage = lastEvent?.senderId == client.userID;
-    final isDirectChat = joinedRoom.directChatMatrixID != null;
+    final directChatMatrixId = joinedRoom.directChatMatrixID;
+    final isDirectChat = directChatMatrixId != null;
     final typingText = joinedRoom.getLocalizedTypingText(context);
     final unread = joinedRoom.isUnread;
     final needLastEventSender = lastEvent == null
@@ -157,11 +159,14 @@ class _LastMessageSubtitle extends StatelessWidget {
                                   lastEvent.receipts
                                       .where(
                                         (receipt) =>
-                                            joinedRoom.directChatMatrixID ==
-                                                null
-                                            ? receipt.user.id != client.userID!
-                                            : receipt.user.id ==
-                                                  joinedRoom.directChatMatrixID,
+                                            (directChatMatrixId == null
+                                                ? receipt.user.id !=
+                                                      client.userID!
+                                                : receipt.user.id ==
+                                                      directChatMatrixId) &&
+                                            !client.shouldHideSoftIgnoredUser(
+                                              receipt.user.id,
+                                            ),
                                       )
                                       .isNotEmpty
                               ? Icons.done_all

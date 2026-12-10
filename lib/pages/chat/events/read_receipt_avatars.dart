@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/widgets/avatar.dart';
 
 class ReadReceiptAvatars extends StatelessWidget {
@@ -16,7 +17,10 @@ class ReadReceiptAvatars extends StatelessWidget {
               (receipt) =>
                   receipt.user.id != event.room.client.userID &&
                   receipt.user.id != event.senderId &&
-                  !event.room.client.ignoredUsers.contains(receipt.user.id),
+                  !event.room.client.ignoredUsers.contains(receipt.user.id) &&
+                  !event.room.client.shouldHideSoftIgnoredUser(
+                    receipt.user.id,
+                  ),
             )
             .toList();
     receipts.sort((a, b) => a.time.compareTo(b.time));

@@ -9,6 +9,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/future_loading_dialog.dart';
@@ -96,7 +97,7 @@ class _ChatListItemState extends State<ChatListItem> {
 
     final isMuted = widget.room.pushRuleState != PushRuleState.notify;
     final typingText = widget.room.getLocalizedTypingText(context);
-    final lastEvent = widget.room.lastEvent;
+    final lastEvent = widget.room.previewLastEvent;
     final ownMessage = lastEvent?.senderId == widget.room.client.userID;
     final unread = widget.room.isUnread;
     final directChatMatrixId = widget.room.directChatMatrixID;
@@ -281,7 +282,7 @@ class _ChatListItemState extends State<ChatListItem> {
               children: <Widget>[
                 if (typingText.isEmpty &&
                     ownMessage &&
-                    widget.room.lastEvent?.status.isSending == true) ...[
+                    lastEvent?.status.isSending == true) ...[
                   const SizedBox(
                     width: 16,
                     height: 16,
@@ -337,9 +338,8 @@ class _ChatListItemState extends State<ChatListItem> {
                                   plaintextBody: true,
                                   removeMarkdown: false,
                                   withSenderNamePrefix:
-                                      (!isDirectChat ||
-                                      directChatMatrixId !=
-                                          widget.room.lastEvent?.senderId),
+                                      !isDirectChat ||
+                                      directChatMatrixId != lastEvent?.senderId,
                                 )
                               : null,
                           initialData: lastEvent?.calcLocalizedBodyFallback(
@@ -362,16 +362,15 @@ class _ChatListItemState extends State<ChatListItem> {
                                       : lastEvent.receipts
                                             .where(
                                               (receipt) =>
-                                                  widget
-                                                          .room
-                                                          .directChatMatrixID ==
-                                                      null
-                                                  ? receipt.user.id !=
-                                                        client.userID!
-                                                  : receipt.user.id ==
-                                                        widget
-                                                            .room
-                                                            .directChatMatrixID,
+                                                  (directChatMatrixId == null
+                                                      ? receipt.user.id !=
+                                                            client.userID!
+                                                      : receipt.user.id ==
+                                                            directChatMatrixId) &&
+                                                  !client
+                                                      .shouldHideSoftIgnoredUser(
+                                                        receipt.user.id,
+                                                      ),
                                             )
                                             .isNotEmpty
                                       ? Icons.done_all
@@ -409,8 +408,7 @@ class _ChatListItemState extends State<ChatListItem> {
                                     color: unread || widget.room.hasNewMessages
                                         ? theme.colorScheme.onSurface
                                         : theme.colorScheme.outline,
-                                    decoration:
-                                        widget.room.lastEvent?.redacted == true
+                                    decoration: lastEvent?.redacted == true
                                         ? TextDecoration.lineThrough
                                         : null,
                                   ),

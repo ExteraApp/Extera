@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import '../config/app_config.dart';
 
 extension RoomStatusExtension on Room {
@@ -12,6 +13,9 @@ extension RoomStatusExtension on Room {
     final typingUsers = this.typingUsers;
     typingUsers.removeWhere((User u) => u.id == client.userID);
     typingUsers.removeWhere((User u) => client.ignoredUsers.contains(u.id));
+    typingUsers.removeWhere(
+      (User u) => client.shouldHideSoftIgnoredUser(u.id),
+    );
 
     if (AppConfig.hideTypingUsernames) {
       typingText = L10n.of(context).isTyping;
@@ -39,6 +43,24 @@ extension RoomStatusExtension on Room {
     return typingText;
   }
 
+  /// The newest event that should be previewed in the chat list.
+  Event? get previewLastEvent {
+    final lastEvent = this.lastEvent;
+    if (lastEvent == null ||
+        !client.shouldHideSoftIgnoredUser(lastEvent.senderId)) {
+      return lastEvent;
+    }
+    final events = timeline?.events;
+    if (events == null) return null;
+    for (final event in events) {
+      if (event.isVisibleInGui &&
+          !client.shouldHideSoftIgnoredUser(event.senderId)) {
+        return event;
+      }
+    }
+    return null;
+  }
+
   List<Receipt> getReceipts(Timeline timeline, {String? eventId}) {
     if (timeline.events.isEmpty) return [];
     eventId ??= timeline.events.first.eventId;
@@ -56,7 +78,8 @@ extension RoomStatusExtension on Room {
       (receipt) =>
           receipt.user.id == client.userID ||
           receipt.user.id == timeline.events.first.senderId ||
-          client.ignoredUsers.contains(receipt.user.id),
+          client.ignoredUsers.contains(receipt.user.id) ||
+          client.shouldHideSoftIgnoredUser(receipt.user.id),
     );
     return lastReceipts.toList();
   }
@@ -65,7 +88,11 @@ extension RoomStatusExtension on Room {
     if (timeline.events.isEmpty) return false;
     for (final event in timeline.events) {
       if (event.receipts
-          .where((receipt) => receipt.user.id != client.userID!)
+          .where(
+            (receipt) =>
+                receipt.user.id != client.userID! &&
+                !client.shouldHideSoftIgnoredUser(receipt.user.id),
+          )
           .isNotEmpty) {
         return true;
       }
@@ -81,9 +108,11 @@ extension RoomStatusExtension on Room {
     for (final event in timeline.events.filterByVisibleInGui()) {
       if (event.receipts
           .where(
-            (receipt) => userID == null
-                ? receipt.user.id != client.userID!
-                : receipt.user.id == userID,
+            (receipt) =>
+                (userID == null
+                    ? receipt.user.id != client.userID!
+                    : receipt.user.id == userID) &&
+                !client.shouldHideSoftIgnoredUser(receipt.user.id),
           )
           .isNotEmpty) {
         return event.eventId;

@@ -10,7 +10,7 @@ extension InterestingPresencesExtension on Client {
           <String>{},
           (previousValue, element) => previousValue..addAll(element ?? {}),
         )
-        .where((user) => !softIgnoredUsers.contains(user))
+        .where((user) => !shouldHideSoftIgnoredUser(user))
         .toSet();
     allHeroes.add(userID!);
     return allHeroes;

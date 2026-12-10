@@ -9,6 +9,7 @@ import 'package:extera_next/pages/chat_details/chat_details.dart';
 import 'package:extera_next/pages/chat_details/participant_list_item.dart';
 import 'package:extera_next/utils/fluffy_share.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/chat_settings_popup_menu.dart';
 import 'package:extera_next/widgets/layouts/max_width_body.dart';
@@ -51,7 +52,9 @@ class ChatDetailsView extends StatelessWidget {
           ..sort((b, a) => a.powerLevel.level.compareTo(b.powerLevel.level));
         members = members.take(10).toList();
         members.removeWhere(
-          (user) => room.client.ignoredUsers.contains(user.id),
+          (user) =>
+              room.client.ignoredUsers.contains(user.id) ||
+              room.client.shouldHideSoftIgnoredUser(user.id),
         );
         final actualMembersCount =
             (room.summary.mInvitedMemberCount ?? 0) +
