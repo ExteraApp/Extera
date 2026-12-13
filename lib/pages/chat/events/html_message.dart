@@ -235,7 +235,11 @@ class _HtmlMessageState extends State<HtmlMessage> {
 
     if (node is! dom.Element ||
         !HtmlMessage.allowedHtmlTags.contains(node.localName)) {
-      var text = node.text ?? '';
+      final raw = node.text ?? '';
+
+      final text = raw.trim().isEmpty && raw.contains('\n')
+        ? ''
+        : raw.replaceAll(RegExp(r'\s+'), ' ');
 
       final parentTag = node.parent?.localName;
       if (const {
@@ -250,9 +254,6 @@ class _HtmlMessageState extends State<HtmlMessage> {
           text.trim().isEmpty) {
         return const TextSpan();
       }
-
-      text = text.replaceAll(RegExp(r'\s+'), ' ');
-      if (text.isEmpty) return const TextSpan();
 
       return insideAnchor
           ? TextSpan(text: text)
