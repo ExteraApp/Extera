@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
+
 import '../../widgets/matrix.dart';
 import 'chat_members_view.dart';
 
@@ -53,7 +55,8 @@ class ChatMembersController extends State<ChatMembersPage> {
                 ?.where(
                   (user) =>
                       showIgnoredUsers ||
-                      !client.ignoredUsers.contains(user.id),
+                      (!client.ignoredUsers.contains(user.id) &&
+                          !client.shouldHideSoftIgnoredUser(user.id)),
                 )
                 .toList()
               ?..sort(
@@ -73,7 +76,9 @@ class ChatMembersController extends State<ChatMembersPage> {
               )
               .where(
                 (user) =>
-                    showIgnoredUsers || !client.ignoredUsers.contains(user.id),
+                    showIgnoredUsers ||
+                    (!client.ignoredUsers.contains(user.id) &&
+                        !client.shouldHideSoftIgnoredUser(user.id)),
               )
               .toList()
             ?..sort((b, a) => a.powerLevel.level.compareTo(b.powerLevel.level));

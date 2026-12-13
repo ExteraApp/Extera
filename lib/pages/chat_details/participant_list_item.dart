@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/widgets/member_actions_popup_menu_button.dart';
 import '../../widgets/avatar.dart';
 
@@ -34,7 +35,9 @@ class ParticipantListItem extends StatelessWidget {
         user.powerLevel.role == PowerLevelRole.admin ||
         user.powerLevel.role == PowerLevelRole.owner;
 
-    final ignored = user.room.client.ignoredUsers.contains(user.id);
+    final ignored =
+        user.room.client.ignoredUsers.contains(user.id) ||
+        user.room.client.shouldHideSoftIgnoredUser(user.id);
 
     return ListTile(
       onTap: () => showMemberActionsPopupMenu(context: context, user: user),

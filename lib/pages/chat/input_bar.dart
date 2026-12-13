@@ -9,6 +9,7 @@ import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/markdown_context_builder.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import '../../widgets/avatar.dart';
@@ -173,7 +174,9 @@ class InputBar extends StatelessWidget {
       final userSearch = userMatch[1]!.toLowerCase();
       final participants = room.getParticipants();
       participants.removeWhere(
-        (user) => room.client.ignoredUsers.contains(user.id),
+        (user) =>
+            room.client.ignoredUsers.contains(user.id) ||
+            room.client.shouldHideSoftIgnoredUser(user.id),
       );
       for (final user in participants) {
         if ((user.displayName != null &&

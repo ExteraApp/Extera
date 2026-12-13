@@ -1,5 +1,7 @@
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/config/app_settings.dart';
+
 const String softIgnoreEventType = 'net.f0rest.msc4584.soft_ignore_config';
 
 const String _softIgnoreStateIgnore = 'ignore';
@@ -43,6 +45,14 @@ extension SoftIgnoreExtension on Client {
     final state = rooms[roomId];
     return state == _softIgnoreStateIgnore || state == 'deny';
   }
+
+  /// Soft ignore as applied by the UI, i.e. only when the local feature
+  /// toggle is enabled as well.
+  bool shouldHideSoftIgnoredUser(String userId) =>
+      AppSettings.useSoftIgnores.value && isSoftIgnoredUser(userId);
+
+  bool shouldHideSoftIgnoredRoom(String roomId) =>
+      AppSettings.useSoftIgnores.value && isSoftIgnoredRoom(roomId);
 
   Future<void> setSoftIgnoreEnabled(bool enabled) =>
       _updateSoftIgnoreConfig({'enabled': enabled});
