@@ -13,6 +13,7 @@ import 'package:extera_next/pages/profile/profile_view.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc2666_extension.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/user_notes_extension.dart';
 import 'package:extera_next/utils/profile_bio.dart';
 import 'package:extera_next/utils/rich_presence.dart';
@@ -21,9 +22,15 @@ import 'package:extera_next/widgets/matrix.dart';
 
 class ProfilePage extends StatefulWidget {
   final Profile profile;
+  final Membership? membership;
   final bool noProfileWarning;
 
-  const ProfilePage(this.profile, {this.noProfileWarning = false, super.key});
+  const ProfilePage(
+    this.profile, {
+    this.membership,
+    this.noProfileWarning = false,
+    super.key,
+  });
 
   @override
   State<StatefulWidget> createState() => ProfileController();
@@ -57,6 +64,8 @@ class ProfileController extends State<ProfilePage> {
   Future<void> queryData() async {
     final client = Matrix.of(context).client;
     if (isQuerying) return;
+
+    if (isProfileRestricted) return;
 
     final profile = await client.getUserProfile(
       widget.profile.userId,
@@ -167,6 +176,13 @@ class ProfileController extends State<ProfilePage> {
       builder: (context) => ProfileSourceDataDialog(profileData!),
       useRootNavigator: false,
     );
+  }
+
+  bool get isProfileRestricted {
+    final client = Matrix.of(context).client;
+    return widget.membership == Membership.ban ||
+        client.ignoredUsers.contains(widget.profile.userId) ||
+        client.isSoftIgnoredUser(widget.profile.userId);
   }
 
   bool get showCallButton {

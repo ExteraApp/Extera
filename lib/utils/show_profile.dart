@@ -9,6 +9,7 @@ import 'package:extera_next/utils/platform_infos.dart';
 void showProfile({
   required BuildContext context,
   required Profile profile,
+  Membership? membership,
   bool noProfileWarning = false,
 }) {
   final url = Uri(
@@ -17,6 +18,7 @@ void showProfile({
       'display_name': profile.displayName,
       'avatar_uri': profile.avatarUrl?.toString(),
       'no_profile_warning': noProfileWarning.toString(),
+      if (membership != null) 'membership': membership.name,
     },
   ).toString();
   if (PlatformInfos.isMobile) {
@@ -24,7 +26,11 @@ void showProfile({
   } else {
     showAdaptiveBottomSheet(
       context: context,
-      builder: (p0) => ProfilePage(profile, noProfileWarning: noProfileWarning),
+      builder: (p0) => ProfilePage(
+        profile,
+        noProfileWarning: noProfileWarning,
+        membership: membership,
+      ),
       useRootNavigator: true, // we are PROBABLY not on mobile, use root nav
     );
   }

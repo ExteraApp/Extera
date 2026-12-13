@@ -4320,5 +4320,7 @@
         }
     },
     "hiddenMessage": "Hidden message",
-    "@hiddenMessage": {}
+    "@hiddenMessage": {},
+    "profileInfoNotLoaded": "Some profile information was not loaded because this user is ignored or banned.",
+    "@profileInfoNotLoaded": {}
 }

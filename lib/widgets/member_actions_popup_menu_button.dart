@@ -281,6 +281,7 @@ void showMemberActionsPopupMenu({
           displayName: user.displayName,
           avatarUrl: user.avatarUrl,
         ),
+        membership: user.membership,
       );
       return;
     case _MemberActions.unban:

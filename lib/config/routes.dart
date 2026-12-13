@@ -218,6 +218,8 @@ abstract class AppRoutes {
                   ),
                   noProfileWarning:
                       state.uri.queryParameters['no_profile_warning'] == 'true',
+                  membership: Membership.values
+                      .asNameMap()[state.uri.queryParameters['membership']],
                 ),
               ),
               redirect: loggedOutRedirect,

@@ -128,8 +128,10 @@ class ProfileView extends StatelessWidget {
         profile.userId.localpart ??
         L10n.of(context).user;
     final theme = Theme.of(context);
-    final avatar = profile.avatarUrl;
-    final bio = controller.bio;
+    final isProfileRestricted = controller.isProfileRestricted;
+    final avatar = isProfileRestricted ? null : profile.avatarUrl;
+    final bio = isProfileRestricted ? null : controller.bio;
+    final bannerUrl = isProfileRestricted ? null : controller.bannerUrl;
 
     return Scaffold(
       appBar: AppBar(
@@ -150,10 +152,10 @@ class ProfileView extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   // Banner image (background layer) - fills entire Stack height
-                  if (controller.bannerUrl != null)
+                  if (bannerUrl != null)
                     Positioned.fill(
                       child: MxcImage(
-                        uri: controller.bannerUrl,
+                        uri: bannerUrl,
                         fit: BoxFit.cover,
                         isThumbnail: false,
                         borderRadius: BorderRadius.circular(
@@ -213,7 +215,7 @@ class ProfileView extends StatelessWidget {
                                   ),
                                   Center(
                                     child: Material(
-                                      color: controller.bannerUrl != null
+                                      color: bannerUrl != null
                                           ? theme.colorScheme.surface.withAlpha(
                                               127,
                                             )
@@ -240,7 +242,7 @@ class ProfileView extends StatelessWidget {
                                   if (presenceText != null)
                                     Center(
                                       child: Material(
-                                        color: controller.bannerUrl != null
+                                        color: bannerUrl != null
                                             ? theme.colorScheme.surface
                                                   .withAlpha(127)
                                             : Colors.transparent,
@@ -264,7 +266,7 @@ class ProfileView extends StatelessWidget {
                                   if (statusMsg != null)
                                     Center(
                                       child: Material(
-                                        color: controller.bannerUrl != null
+                                        color: bannerUrl != null
                                             ? theme.colorScheme.surface
                                                   .withAlpha(127)
                                             : Colors.transparent,
@@ -450,6 +452,24 @@ class ProfileView extends StatelessWidget {
               child: Column(
                 mainAxisSize: .max,
                 children: [
+                  if (isProfileRestricted) ...[
+                    Material(
+                      clipBehavior: .hardEdge,
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      borderRadius: borderRadius,
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.warning_outlined,
+                          color: theme.colorScheme.error,
+                        ),
+                        title: Text(
+                          L10n.of(context).profileInfoNotLoaded,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (bio != null) ...[
                     Material(
                       clipBehavior: .hardEdge,
@@ -478,7 +498,8 @@ class ProfileView extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  if (controller.richPresences?.isNotEmpty ?? false) ...[
+                  if (!isProfileRestricted &&
+                      (controller.richPresences?.isNotEmpty ?? false)) ...[
                     RichPresenceContent(presences: controller.richPresences!),
                     const SizedBox(height: 8),
                   ],
