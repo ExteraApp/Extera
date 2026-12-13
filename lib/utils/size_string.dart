@@ -1,21 +1,17 @@
 extension SizeString on num {
   String get sizeString {
-    var size = toDouble();
-    if (size < 1000) {
-      return '${size.round()} Bytes';
+    final bytes = toDouble();
+    if (bytes < 1024) {
+      return '${bytes.round()} Bytes';
     }
-    if (size < 1000 * 1000) {
-      size = size / 1000;
-      size = (size * 10).round() / 10;
-      return '${size.toString()} KB';
+    const units = ['KB', 'MB', 'GB'];
+    var size = bytes;
+    var unitIndex = -1;
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex ++;
     }
-    if (size < 1000 * 1000 * 1000) {
-      size = size / 1000000;
-      size = (size * 10).round() / 10;
-      return '${size.toString()} MB';
-    }
-    size = size / 1000 * 1000 * 1000 * 1000;
-    size = (size * 10).round() / 10;
-    return '${size.toString()} GB';
+    final rounded = (size * 10).round() / 10;
+    return '$rounded ${units[unitIndex]}';
   }
 }
