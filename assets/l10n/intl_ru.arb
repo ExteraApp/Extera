@@ -975,6 +975,10 @@
     "@customEmojisAndStickers": {},
     "customEmojisAndStickersBody": "Добавить или поделиться пользовательскими эмодзи или стикерами, которые могут быть применены в любом чате.",
     "@customEmojisAndStickersBody": {},
+    "clearRecentEmojis": "Очистить недавние эмодзи",
+    "@clearRecentEmojis": {},
+    "clearRecentEmojisConfirmation": "Очистить историю недавних эмодзи для этого аккаунта?",
+    "@clearRecentEmojisConfirmation": {},
     "emoteShortcode": "Код эмодзи",
     "@emoteShortcode": {
         "type": "String",

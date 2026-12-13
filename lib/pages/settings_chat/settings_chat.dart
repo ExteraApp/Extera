@@ -7,7 +7,9 @@ import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/image_packs_extension.dart';
+import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/emoji_picker.dart';
+import 'package:extera_next/widgets/future_loading_dialog.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import 'settings_chat_view.dart';
@@ -37,6 +39,24 @@ class SettingsChatController extends State<SettingsChat> {
     setState(() {
       AppSettings.doubleTapAction.setItem(value);
     });
+  }
+
+  Future<void> clearRecentEmojis() async {
+    final client = Matrix.of(context).client;
+    final l10n = L10n.of(context);
+    final confirmed = await showOkCancelAlertDialog(
+      context: context,
+      title: l10n.clearRecentEmojis,
+      message: l10n.clearRecentEmojisConfirmation,
+      isDestructive: true,
+    );
+    if (confirmed != OkCancelResult.ok || !mounted) return;
+
+    await showFutureLoadingDialog(
+      context: context,
+      delay: false,
+      future: () => client.setRecentEmojiData({}),
+    );
   }
 
   Map<String, ImagePackContent> getImagePacks(
