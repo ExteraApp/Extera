@@ -1,3 +1,10 @@
+## Extera 26.6.1
+- Better profile biographies with formatting, compatible with other clients
+- Hide some profile features, if user is banned or ignored
+- A setting entry to clear recent emojis (@villetacore)
+- Space UX changes
+- Ban handling
+
 ## Extera 26.6.0
 - Translate into Czech (@silly_gander)
 - Fix twemoji eyes and watermelon (@marina)
