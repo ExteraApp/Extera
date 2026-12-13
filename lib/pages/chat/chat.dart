@@ -339,6 +339,15 @@ class ChatController extends State<ChatPageWithRoom>
     context.go('/rooms');
   }
 
+  void forgetChatAction() async {
+    final success = await showFutureLoadingDialog(
+      context: context,
+      future: room.forget,
+    );
+    if (success.error != null) return;
+    context.go('/rooms');
+  }
+
   void requestHistory([_]) async {
     Logs().v('Requesting history...');
     await timeline?.requestHistory(historyCount: _loadHistoryCount);

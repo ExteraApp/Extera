@@ -14,6 +14,7 @@ import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/utils/stream_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/public_room_dialog.dart';
@@ -195,7 +196,8 @@ class _LastMessageSubtitle extends StatelessWidget {
 }
 
 class _SpaceViewState extends State<SpaceView> {
-  final List<SpaceRoomsChunk$2> _discoveredChildren = [];
+  final Map<String, SpaceRoomsChunk$2> _chunks = {};
+  final Set<String> _expandedSpaces = {};
   final TextEditingController _filterController = TextEditingController();
   String? _nextBatch;
   bool _noMoreRooms = false;
@@ -230,6 +232,120 @@ class _SpaceViewState extends State<SpaceView> {
     _cachedFilteredChildren = null;
   }
 
+  SpaceRoomsChunk$2 _localChunk(Room? room, String roomId) {
+    final name = room?.name;
+    final canonicalAlias = room?.canonicalAlias;
+    return SpaceRoomsChunk$2(
+      roomId: roomId,
+      name: (name != null && name.isNotEmpty) ? name : null,
+      canonicalAlias: (canonicalAlias != null && canonicalAlias.isNotEmpty)
+          ? canonicalAlias
+          : null,
+      avatarUrl: room?.avatar,
+      roomType: room?.isSpace == true ? 'm.space' : null,
+      numJoinedMembers: room?.summary.mJoinedMemberCount ?? 0,
+      guestCanJoin: room?.guestAccess == GuestAccess.canJoin,
+      worldReadable: room?.historyVisibility == HistoryVisibility.worldReadable,
+      childrenState: const [],
+    );
+  }
+
+  void _seedFromLocal(Room space) {
+    for (final child in space.spaceChildren) {
+      final roomId = child.roomId;
+      if (roomId == null) continue;
+      final childRoom = space.client.getRoomById(roomId);
+      // Skips rooms not synced locally; hierarchy provides their metadata.
+      if (childRoom == null) continue;
+      // putIfAbsent keeps cached and server-provided chunk data intact.
+      _chunks.putIfAbsent(roomId, () => _localChunk(childRoom, roomId));
+    }
+  }
+
+  SpaceRoomsChunk$2? _ensureLocalChunk(Room space, String roomId) {
+    final room = space.client.getRoomById(roomId);
+    if (room == null) return null;
+    // putIfAbsent keeps cached and server-provided chunk data intact.
+    return _chunks.putIfAbsent(roomId, () => _localChunk(room, roomId));
+  }
+
+  void _collectLocalChildren(
+    List<SpaceRoomsChunk$2> children,
+    Set<String> seen,
+    Room space,
+    Room parentRoom,
+  ) {
+    for (final child in parentRoom.spaceChildren) {
+      final roomId = child.roomId;
+      if (roomId == null || seen.contains(roomId)) continue;
+      final chunk = _chunks[roomId] ?? _ensureLocalChunk(space, roomId);
+      if (chunk == null) continue;
+      children.add(chunk);
+      seen.add(roomId);
+    }
+  }
+
+  List<SpaceRoomsChunk$2> _childChunksOf(String parentId, Room space) {
+    final parentChunk = _chunks[parentId];
+    final parentRoom = space.client.getRoomById(parentId);
+    final children = <SpaceRoomsChunk$2>[];
+    // parentId seeds seen to drop self-reference loops.
+    final seen = <String>{parentId};
+    if (parentChunk != null && parentChunk.childrenState.isNotEmpty) {
+      for (final childState in parentChunk.childrenState) {
+        final roomId = childState.stateKey;
+        if (roomId == null || roomId.isEmpty || seen.contains(roomId)) {
+          continue;
+        }
+        final chunk = _chunks[roomId] ?? _ensureLocalChunk(space, roomId);
+        if (chunk == null) continue;
+        children.add(chunk);
+        seen.add(roomId);
+      }
+      // Locally-known children must stay visible next to hierarchy ones.
+      if (parentRoom != null && parentRoom.isSpace) {
+        _collectLocalChildren(children, seen, space, parentRoom);
+      }
+    } else if (parentRoom != null && parentRoom.isSpace) {
+      _collectLocalChildren(children, seen, space, parentRoom);
+    }
+    return children;
+  }
+
+  void _appendChildren(
+    List<({SpaceRoomsChunk$2 item, int depth})> entries,
+    String parentId,
+    int depth,
+    Set<String> ancestors,
+    Room space,
+  ) {
+    for (final child in _childChunksOf(parentId, space)) {
+      // Cycle guard: never descend into spaces already on the current path.
+      if (ancestors.contains(child.roomId)) continue;
+      entries.add((item: child, depth: depth));
+      final joinedRoom = space.client.getRoomById(child.roomId);
+      final isSpace =
+          child.roomType == 'm.space' || (joinedRoom?.isSpace ?? false);
+      if (isSpace && _expandedSpaces.contains(child.roomId)) {
+        _appendChildren(entries, child.roomId, depth + 1, {
+          ...ancestors,
+          parentId,
+        }, space);
+      }
+    }
+  }
+
+  List<({SpaceRoomsChunk$2 item, int depth})> _buildDisplayEntries(Room space) {
+    if (_filterController.text.trim().isNotEmpty) {
+      return _getFilteredChildren(
+        space,
+      ).map((item) => (item: item, depth: 0)).toList();
+    }
+    final entries = <({SpaceRoomsChunk$2 item, int depth})>[];
+    _appendChildren(entries, widget.spaceId, 0, {}, space);
+    return entries;
+  }
+
   List<SpaceRoomsChunk$2> _getFilteredChildren(Room room) {
     final filter = _filterController.text.trim().toLowerCase();
     if (filter == _appliedFilter && _cachedFilteredChildren != null) {
@@ -237,10 +353,13 @@ class _SpaceViewState extends State<SpaceView> {
     }
     _appliedFilter = filter;
     if (filter.isEmpty) {
-      _cachedFilteredChildren = _discoveredChildren;
+      _cachedFilteredChildren = _chunks.values
+          .where((item) => item.roomId != widget.spaceId)
+          .toList();
       return _cachedFilteredChildren!;
     }
-    _cachedFilteredChildren = _discoveredChildren.where((item) {
+    _cachedFilteredChildren = _chunks.values.where((item) {
+      if (item.roomId == widget.spaceId) return false;
       final joinedRoom = room.client.getRoomById(item.roomId);
       final displayname =
           item.name ??
@@ -256,24 +375,28 @@ class _SpaceViewState extends State<SpaceView> {
     final matrix = Matrix.of(context);
     final room = matrix.client.getRoomById(widget.spaceId);
     if (room == null) return;
+    // Server rejects hierarchy requests for rooms the own user is banned from.
+    if (room.isBanned) return;
 
-    final cacheKey = 'spaces_history_cache${room.id}';
-    if (_discoveredChildren.isEmpty) {
+    // v2 cache layout adds the top-level space chunk for tree linkage.
+    final cacheKey = 'spaces_history_cache_v2_${room.id}';
+    if (_chunks.isEmpty) {
       final cachedChildren = matrix.store.getStringList(cacheKey);
       if (cachedChildren != null) {
         try {
-          _discoveredChildren.addAll(
-            cachedChildren.map(
-              (jsonString) =>
-                  SpaceRoomsChunk$2.fromJson(jsonDecode(jsonString)),
-            ),
-          );
+          for (final jsonString in cachedChildren) {
+            final chunk = SpaceRoomsChunk$2.fromJson(jsonDecode(jsonString));
+            _chunks[chunk.roomId] = chunk;
+          }
         } catch (e, s) {
           Logs().e('Unable to json decode spaces hierarchy cache!', e, s);
           matrix.store.remove(cacheKey);
         }
       }
     }
+
+    // Show locally-known rooms without waiting for the hierarchy request.
+    _seedFromLocal(room);
 
     setState(() {
       _isLoading = true;
@@ -288,14 +411,22 @@ class _SpaceViewState extends State<SpaceView> {
       );
       if (!mounted) return;
       setState(() {
-        if (_nextBatch == null) _discoveredChildren.clear();
+        if (_nextBatch == null) {
+          _chunks.clear();
+          for (final chunk in hierarchy.rooms) {
+            _chunks[chunk.roomId] = chunk;
+          }
+          // Server data replaces the seed, local-only rooms must remain.
+          _seedFromLocal(room);
+        } else {
+          for (final chunk in hierarchy.rooms) {
+            _chunks[chunk.roomId] = chunk;
+          }
+        }
         _nextBatch = hierarchy.nextBatch;
         if (hierarchy.nextBatch == null) {
           _noMoreRooms = true;
         }
-        _discoveredChildren.addAll(
-          hierarchy.rooms.where((room) => room.roomId != widget.spaceId),
-        );
         _invalidateFilterCache();
         _isLoading = false;
       });
@@ -303,9 +434,7 @@ class _SpaceViewState extends State<SpaceView> {
       if (_nextBatch == null) {
         matrix.store.setStringList(
           cacheKey,
-          _discoveredChildren
-              .map((child) => jsonEncode(child.toJson()))
-              .toList(),
+          _chunks.values.map((chunk) => jsonEncode(chunk.toJson())).toList(),
         );
       }
     } catch (e, s) {
@@ -503,6 +632,41 @@ class _SpaceViewState extends State<SpaceView> {
     }
   }
 
+  void _forgetSpaceAction(Room room) async {
+    final success = await showFutureLoadingDialog(
+      context: context,
+      future: room.forget,
+    );
+    if (success.error != null) return;
+    if (!mounted) return;
+    widget.onBack();
+  }
+
+  Widget _buildBannedSpaceBody(BuildContext context, Room room) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.block_outlined, size: 80, color: theme.colorScheme.error),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32.0),
+            child: Text(
+              L10n.of(context).youHaveBeenBannedFromThisSpace,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonal(
+            onPressed: () => _forgetSpaceAction(room),
+            child: Text(L10n.of(context).forgetSpace),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -623,6 +787,8 @@ class _SpaceViewState extends State<SpaceView> {
       ),
       body: room == null
           ? const Center(child: Icon(Icons.search_outlined, size: 80))
+          : room.isBanned
+          ? _buildBannedSpaceBody(context, room)
           : StreamBuilder(
               stream: room.client.onSync.stream
                   .where((s) => s.hasRoomUpdate)
@@ -650,7 +816,8 @@ class _SpaceViewState extends State<SpaceView> {
                 // Invalidate filter cache on sync updates so new
                 // room data is reflected in the filtered list.
                 if (snapshot.hasData) _invalidateFilterCache();
-                final filteredChildren = _getFilteredChildren(room);
+                final entries = _buildDisplayEntries(room);
+                final showFullLoading = _isLoading && entries.isEmpty;
                 return CustomScrollView(
                   slivers: [
                     SliverAppBar(
@@ -681,6 +848,16 @@ class _SpaceViewState extends State<SpaceView> {
                         ),
                       ),
                     ),
+                    if (showFullLoading)
+                      const SliverFillRemaining(
+                        child: Center(
+                          child: CircularProgressIndicator.adaptive(),
+                        ),
+                      )
+                    else if (_isLoading)
+                      const SliverToBoxAdapter(
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
                     SliverList.builder(
                       itemCount: joinedParents.length,
                       itemBuilder: (context, i) {
@@ -723,152 +900,206 @@ class _SpaceViewState extends State<SpaceView> {
                         );
                       },
                     ),
-                    SliverList.builder(
-                      itemCount: filteredChildren.length + 1,
-                      itemBuilder: (context, i) {
-                        if (i == filteredChildren.length) {
-                          if (_noMoreRooms) {
-                            return const SizedBox.shrink();
+                    if (!showFullLoading)
+                      SliverList.builder(
+                        itemCount: entries.length + 1,
+                        itemBuilder: (context, i) {
+                          if (i == entries.length) {
+                            if (_noMoreRooms) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12.0,
+                                vertical: 2.0,
+                              ),
+                              child: TextButton(
+                                onPressed: _isLoading ? null : _loadHierarchy,
+                                child: _isLoading
+                                    ? const CircularProgressIndicator.adaptive()
+                                    : Text(L10n.of(context).loadMore),
+                              ),
+                            );
                           }
+                          final entry = entries[i];
+                          final item = entry.item;
+                          var joinedRoom = room.client.getRoomById(item.roomId);
+                          final isBannedChild = joinedRoom?.isBanned == true;
+                          final expandable =
+                              _filterController.text.trim().isEmpty &&
+                              (item.roomType == 'm.space' ||
+                                  (joinedRoom?.isSpace ?? false)) &&
+                              _childChunksOf(item.roomId, room).isNotEmpty;
+                          final displayname =
+                              item.name ??
+                              item.canonicalAlias ??
+                              joinedRoom?.getLocalizedDisplayname() ??
+                              L10n.of(context).emptyChat;
+                          final avatarUrl =
+                              item.avatarUrl ?? joinedRoom?.avatar;
+                          final client = Matrix.of(context).client;
+                          if (!isBannedChild &&
+                              joinedRoom?.membership == .leave) {
+                            joinedRoom = null;
+                          }
+
                           return Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12.0,
-                              vertical: 2.0,
+                              horizontal: 8,
+                              vertical: 1,
                             ),
-                            child: TextButton(
-                              onPressed: _isLoading ? null : _loadHierarchy,
-                              child: _isLoading
-                                  ? const CircularProgressIndicator.adaptive()
-                                  : Text(L10n.of(context).loadMore),
-                            ),
-                          );
-                        }
-                        final item = filteredChildren[i];
-                        var joinedRoom = room.client.getRoomById(item.roomId);
-                        final displayname =
-                            item.name ??
-                            item.canonicalAlias ??
-                            joinedRoom?.getLocalizedDisplayname() ??
-                            L10n.of(context).emptyChat;
-                        final avatarUrl = item.avatarUrl ?? joinedRoom?.avatar;
-                        final client = Matrix.of(context).client;
-                        if (joinedRoom?.membership == .leave) {
-                          joinedRoom = null;
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 1,
-                          ),
-                          child: Material(
-                            borderRadius: BorderRadius.circular(
-                              AppConfig.borderRadius,
-                            ),
-                            clipBehavior: Clip.hardEdge,
-                            color:
-                                joinedRoom != null &&
-                                    widget.activeChat == joinedRoom.id
-                                ? theme.colorScheme.secondaryContainer
-                                : Colors.transparent,
-                            child: HoverBuilder(
-                              builder: (context, hovered) => ListTile(
-                                visualDensity: const VisualDensity(
-                                  vertical: -0.5,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                onTap: joinedRoom != null
-                                    ? () => widget.onChatTab(joinedRoom!)
-                                    : () => _joinChildRoom(item),
-                                onLongPress: isAdmin
-                                    ? () => _showSpaceChildEditMenu(
-                                        context,
-                                        item.roomId,
-                                      )
-                                    : null,
-                                leading: hovered && isAdmin
-                                    ? SizedBox.square(
-                                        dimension: avatarSize,
-                                        child: IconButton(
-                                          splashRadius: avatarSize,
-                                          style: IconButton.styleFrom(
-                                            foregroundColor: theme
-                                                .colorScheme
-                                                .onTertiaryContainer,
-                                            backgroundColor: theme
-                                                .colorScheme
-                                                .tertiaryContainer,
+                            child: Material(
+                              borderRadius: BorderRadius.circular(
+                                AppConfig.borderRadius,
+                              ),
+                              clipBehavior: Clip.hardEdge,
+                              color:
+                                  joinedRoom != null &&
+                                      widget.activeChat == joinedRoom.id
+                                  ? theme.colorScheme.secondaryContainer
+                                  : Colors.transparent,
+                              child: HoverBuilder(
+                                builder: (context, hovered) => ListTile(
+                                  visualDensity: const VisualDensity(
+                                    vertical: -0.5,
+                                  ),
+                                  contentPadding: EdgeInsets.only(
+                                    left: 8 + entry.depth * 20.0,
+                                    right: 8,
+                                  ),
+                                  onTap: isBannedChild
+                                      ? () {
+                                          final target = joinedRoom;
+                                          if (target == null) return;
+                                          target.isSpace ||
+                                                  item.roomType == 'm.space'
+                                              ? widget.toParentSpace(target.id)
+                                              : widget.onChatTab(target);
+                                        }
+                                      : joinedRoom != null
+                                      ? () => widget.onChatTab(joinedRoom!)
+                                      : () => _joinChildRoom(item),
+                                  onLongPress: isAdmin
+                                      ? () => _showSpaceChildEditMenu(
+                                          context,
+                                          item.roomId,
+                                        )
+                                      : null,
+                                  leading: hovered && isAdmin
+                                      ? SizedBox.square(
+                                          dimension: avatarSize,
+                                          child: IconButton(
+                                            splashRadius: avatarSize,
+                                            style: IconButton.styleFrom(
+                                              foregroundColor: theme
+                                                  .colorScheme
+                                                  .onTertiaryContainer,
+                                              backgroundColor: theme
+                                                  .colorScheme
+                                                  .tertiaryContainer,
+                                            ),
+                                            onPressed: () =>
+                                                _showSpaceChildEditMenu(
+                                                  context,
+                                                  item.roomId,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                            ),
                                           ),
-                                          onPressed: () =>
-                                              _showSpaceChildEditMenu(
-                                                context,
+                                        )
+                                      : Avatar(
+                                          size: avatarSize,
+                                          mxContent: avatarUrl,
+                                          name: displayname,
+                                          border: item.roomType == 'm.space'
+                                              ? BorderSide(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .surfaceContainerHighest,
+                                                )
+                                              : null,
+                                          borderRadius:
+                                              item.roomType == 'm.space'
+                                              ? BorderRadius.circular(
+                                                  AppConfig.borderRadius / 4,
+                                                )
+                                              : null,
+                                        ),
+                                  title: Row(
+                                    spacing: 8,
+                                    children: [
+                                      Expanded(
+                                        child: Opacity(
+                                          opacity: joinedRoom == null ? 0.5 : 1,
+                                          child: Text(
+                                            displayname,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight:
+                                                  (joinedRoom?.isUnread ==
+                                                          true ||
+                                                      joinedRoom
+                                                              ?.hasNewMessages ==
+                                                          true)
+                                                  ? FontWeight.w500
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (isBannedChild)
+                                        Icon(
+                                          Icons.block_outlined,
+                                          size: 16,
+                                          color: theme.colorScheme.error,
+                                        ),
+                                      if (joinedRoom != null)
+                                        ChatCallIndicator(room: joinedRoom),
+                                      if (joinedRoom != null)
+                                        UnreadBubble(room: joinedRoom)
+                                      else
+                                        const Icon(
+                                          Icons.chevron_right_outlined,
+                                        ),
+                                    ],
+                                  ),
+                                  trailing: expandable
+                                      ? IconButton(
+                                          icon: Icon(
+                                            _expandedSpaces.contains(
+                                                  item.roomId,
+                                                )
+                                                ? Icons.expand_more
+                                                : Icons.chevron_right_outlined,
+                                          ),
+                                          onPressed: () => setState(() {
+                                            if (_expandedSpaces.contains(
+                                              item.roomId,
+                                            )) {
+                                              _expandedSpaces.remove(
                                                 item.roomId,
-                                              ),
-                                          icon: const Icon(Icons.edit_outlined),
+                                              );
+                                            } else {
+                                              _expandedSpaces.add(item.roomId);
+                                            }
+                                          }),
+                                        )
+                                      : null,
+                                  subtitle: joinedRoom == null || isBannedChild
+                                      ? null
+                                      : _LastMessageSubtitle(
+                                          joinedRoom: joinedRoom,
+                                          client: client,
+                                          theme: theme,
                                         ),
-                                      )
-                                    : Avatar(
-                                        size: avatarSize,
-                                        mxContent: avatarUrl,
-                                        name: displayname,
-                                        border: item.roomType == 'm.space'
-                                            ? BorderSide(
-                                                color: theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest,
-                                              )
-                                            : null,
-                                        borderRadius: item.roomType == 'm.space'
-                                            ? BorderRadius.circular(
-                                                AppConfig.borderRadius / 4,
-                                              )
-                                            : null,
-                                      ),
-                                title: Row(
-                                  spacing: 8,
-                                  children: [
-                                    Expanded(
-                                      child: Opacity(
-                                        opacity: joinedRoom == null ? 0.5 : 1,
-                                        child: Text(
-                                          displayname,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight:
-                                                (joinedRoom?.isUnread == true ||
-                                                    joinedRoom
-                                                            ?.hasNewMessages ==
-                                                        true)
-                                                ? FontWeight.w500
-                                                : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (joinedRoom != null)
-                                      ChatCallIndicator(room: joinedRoom),
-                                    if (joinedRoom != null)
-                                      UnreadBubble(room: joinedRoom)
-                                    else
-                                      const Icon(Icons.chevron_right_outlined),
-                                  ],
                                 ),
-                                subtitle: joinedRoom == null
-                                    ? null
-                                    : _LastMessageSubtitle(
-                                        joinedRoom: joinedRoom,
-                                        client: client,
-                                        theme: theme,
-                                      ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                          );
+                        },
+                      ),
                     const SliverPadding(padding: EdgeInsets.only(top: 86)),
                   ],
                 );

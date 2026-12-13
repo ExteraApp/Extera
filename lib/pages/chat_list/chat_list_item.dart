@@ -9,6 +9,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/future_loading_dialog.dart';
@@ -232,6 +233,15 @@ class _ChatListItemState extends State<ChatListItem> {
                   ),
                 ),
                 ChatCallIndicator(room: widget.room),
+                if (widget.room.isBanned)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4.0),
+                    child: Icon(
+                      Icons.block_outlined,
+                      size: 16,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
                 if (isMuted)
                   const Padding(
                     padding: EdgeInsets.only(left: 4.0),

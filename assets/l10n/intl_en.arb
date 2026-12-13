@@ -1065,6 +1065,16 @@
         "type": "String",
         "placeholders": {}
     },
+    "forgetChat": "Forget chat",
+    "@forgetChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "forgetSpace": "Forget space",
+    "@forgetSpace": {
+        "type": "String",
+        "placeholders": {}
+    },
     "messageFontSize": "Message font size",
     "@messageFontSize": {
         "type": "String",
@@ -2529,6 +2539,11 @@
     },
     "youHaveBeenBannedFromThisChat": "You have been banned from this chat",
     "@youHaveBeenBannedFromThisChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "youHaveBeenBannedFromThisSpace": "You have been banned from this space",
+    "@youHaveBeenBannedFromThisSpace": {
         "type": "String",
         "placeholders": {}
     },

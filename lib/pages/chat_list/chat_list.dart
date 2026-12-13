@@ -20,6 +20,7 @@ import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/check_updates.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/show_scaffold_dialog.dart';
 import 'package:extera_next/utils/show_update_snackbar.dart';
@@ -147,10 +148,13 @@ class ChatListController extends State<ChatList>
       return;
     }
 
-    if (room.membership == Membership.ban) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).youHaveBeenBannedFromThisChat)),
-      );
+    // Banned rooms report Membership.leave on room level; check ban first.
+    if (room.isBanned) {
+      if (room.isSpace) {
+        setActiveSpace(room.id);
+        return;
+      }
+      context.go('/rooms/${room.id}');
       return;
     }
 
@@ -209,21 +213,30 @@ class ChatListController extends State<ChatList>
     final client = Matrix.of(context).client;
 
     if (client.softIgnoredRooms.contains(room.id)) return false;
-    
+
     if (room.membership == .invite) {
-      final membershipEvent = room.getState(EventTypes.RoomMember, client.userID!);
-      if (client.softIgnoredUsers.contains(membershipEvent?.senderId)) return false;  
+      final membershipEvent = room.getState(
+        EventTypes.RoomMember,
+        client.userID!,
+      );
+      if (client.softIgnoredUsers.contains(membershipEvent?.senderId)) {
+        return false;
+      }
     }
-    
-    if (room.directChatMatrixID != null && client.softIgnoredUsers.contains(room.directChatMatrixID)) return false;
+
+    if (room.directChatMatrixID != null &&
+        client.softIgnoredUsers.contains(room.directChatMatrixID)) {
+      return false;
+    }
 
     return true;
   }
 
   List<Room> get filteredRooms {
-    _cachedFilteredRooms ??= Matrix.of(
-      context,
-    ).client.rooms.where(getRoomFilterByActiveFilter(activeFilter)).where(filterSoftIgnoredRooms).toList();
+    _cachedFilteredRooms ??= Matrix.of(context).client.rooms
+        .where(getRoomFilterByActiveFilter(activeFilter))
+        .where(filterSoftIgnoredRooms)
+        .toList();
     return _cachedFilteredRooms!;
   }
 
@@ -460,8 +473,9 @@ class ChatListController extends State<ChatList>
     if (files.isEmpty) return;
 
     final matrix = Matrix.of(context);
-    final loggedInClients =
-        matrix.widget.clients.where((client) => client.isLogged()).toList();
+    final loggedInClients = matrix.widget.clients
+        .where((client) => client.isLogged())
+        .toList();
 
     if (loggedInClients.length > 1) {
       final selectedClient = await showAccountChooserDialog(

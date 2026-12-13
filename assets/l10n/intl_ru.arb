@@ -1075,6 +1075,16 @@
         "type": "String",
         "placeholders": {}
     },
+    "forgetChat": "Забыть чат",
+    "@forgetChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "forgetSpace": "Забыть пространство",
+    "@forgetSpace": {
+        "type": "String",
+        "placeholders": {}
+    },
     "forward": "Переслать",
     "@forward": {
         "type": "String",
@@ -2513,6 +2523,11 @@
     },
     "youHaveBeenBannedFromThisChat": "Вы были забанены в этом чате",
     "@youHaveBeenBannedFromThisChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "youHaveBeenBannedFromThisSpace": "Вас забанили в этом пространстве",
+    "@youHaveBeenBannedFromThisSpace": {
         "type": "String",
         "placeholders": {}
     },

@@ -24,6 +24,7 @@ import 'package:extera_next/pages/dialer/back_to_livekit_call_button.dart';
 import 'package:extera_next/pages/dialer/livekit_call_manager.dart';
 import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/stream_extension.dart';
 import 'package:extera_next/utils/url_launcher.dart';
 import 'package:extera_next/widgets/avatar.dart';
@@ -647,9 +648,75 @@ class _ChatViewState extends State<ChatView> {
                                     maxWidth: FluffyThemes.columnWidth * 2.5,
                                   )
                                 : const BoxConstraints(),
-                            child:
-                                controller.room.isExtinct &&
-                                    !AppSettings.alwaysShowInputBar.value
+                            child: controller.room.isBanned
+                                ? SafeArea(
+                                    top: false,
+                                    child:
+                                        floatingInputBar &&
+                                            AppSettings
+                                                .enableChatFrostedGlass
+                                                .value
+                                        ? _FloatingInputShell(
+                                            borderRadius: BorderRadius.circular(
+                                              28,
+                                            ),
+                                            child: Padding(
+                                              padding: const .symmetric(horizontal: 16.0, vertical: 12.0),
+                                              child: Row(
+                                              spacing: 12,
+                                              children: [
+                                                Icon(
+                                                  Icons.block_outlined,
+                                                  color:
+                                                      theme.colorScheme.error,
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    L10n.of(
+                                                      context,
+                                                    ).youHaveBeenBannedFromThisChat,
+                                                  ),
+                                                ),
+                                                TextButton(
+                                                  onPressed: controller
+                                                      .forgetChatAction,
+                                                  child: Text(
+                                                    L10n.of(context).forgetChat,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            ),
+                                          )
+                                        : Padding(
+                                          padding: const .symmetric(horizontal: 16.0, vertical: 12.0),
+                                          child: Row(
+                                            spacing: 12,
+                                            children: [
+                                              Icon(
+                                                Icons.block_outlined,
+                                                color: theme.colorScheme.error,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  L10n.of(
+                                                    context,
+                                                  ).youHaveBeenBannedFromThisChat,
+                                                ),
+                                              ),
+                                              TextButton(
+                                                onPressed:
+                                                    controller.forgetChatAction,
+                                                child: Text(
+                                                  L10n.of(context).forgetChat,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                  )
+                                : controller.room.isExtinct &&
+                                      !AppSettings.alwaysShowInputBar.value
                                 ? SafeArea(
                                     top: false,
                                     child:
