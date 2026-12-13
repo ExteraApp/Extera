@@ -7,6 +7,9 @@ abstract class AppConfig {
   static const String bannerProfileField = 'chat.commet.profile_banner';
 
   static const String aboutProfileField = 'xyz.extera.about';
+  static const String biographyProfileField = 'm.biography';
+  static const String unstableBiographyProfileField = 'gay.fomx.biography';
+  static const String commetBioProfileField = 'chat.commet.profile_bio';
   static const String updateCheckUrl =
       'https://source.extera.xyz/api/v1/repos/Extera/Extera/releases';
   static const String downloadUpdateUrl = 'https://extera.xyz/';

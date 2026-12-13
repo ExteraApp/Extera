@@ -22,6 +22,7 @@ class DialogTextField extends StatelessWidget {
   final bool autocorrect = true;
   final void Function(String)? onSubmitted;
   final TextInputAction? textInputAction;
+  final FocusNode? focusNode;
 
   const DialogTextField({
     super.key,
@@ -43,6 +44,7 @@ class DialogTextField extends StatelessWidget {
     this.textStyle,
     this.textInputAction,
     this.onSubmitted,
+    this.focusNode,
   });
 
   @override
@@ -59,6 +61,7 @@ class DialogTextField extends StatelessWidget {
       case TargetPlatform.windows:
         return TextField(
           controller: controller,
+          focusNode: focusNode,
           obscureText: obscureText,
           readOnly: readOnly,
           style: textStyle,
@@ -86,6 +89,7 @@ class DialogTextField extends StatelessWidget {
           children: [
             CupertinoTextField(
               controller: controller,
+              focusNode: focusNode,
               obscureText: obscureText,
               readOnly: readOnly,
               style: textStyle,

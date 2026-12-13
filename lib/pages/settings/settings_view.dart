@@ -9,12 +9,14 @@ import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/fluffy_share.dart';
 import 'package:extera_next/utils/platform_infos.dart';
+import 'package:extera_next/utils/profile_bio.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/drawer.dart';
 import 'package:extera_next/widgets/list_divider.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import 'package:extera_next/widgets/navigation_rail.dart';
+import 'package:extera_next/widgets/profile_bio_content.dart';
 import '../../widgets/mxc_image_viewer.dart';
 import 'settings.dart';
 
@@ -298,31 +300,6 @@ class SettingsView extends StatelessWidget {
                       color: theme.colorScheme.surfaceContainerHigh,
                       borderRadius: borderRadius,
                       clipBehavior: .hardEdge,
-                      child: FutureBuilder<String?>(
-                        future: controller.aboutFuture,
-                        builder: (context, snapshot) {
-                          final data = snapshot.data;
-                          return ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: theme.colorScheme.primary,
-                              child: Icon(
-                                Icons.wysiwyg,
-                                color: theme.colorScheme.onPrimary,
-                              ),
-                            ),
-                            title: Text(data ?? L10n.of(context).notSet),
-                            subtitle: Text(L10n.of(context).aboutUser),
-                            trailing: const Icon(Icons.edit),
-                            onTap: controller.setAboutAction,
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Material(
-                      color: theme.colorScheme.surfaceContainerHigh,
-                      borderRadius: borderRadius,
-                      clipBehavior: .hardEdge,
                       child: Column(
                         children: [
                           FutureBuilder(
@@ -405,6 +382,61 @@ class SettingsView extends StatelessWidget {
                             onTap: () => controller.setCheckForUpdates(
                               !AppSettings.checkForUpdates.value,
                             ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Material(
+                      clipBehavior: Clip.hardEdge,
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(
+                        AppConfig.borderRadius,
+                      ),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            title: Text(
+                              L10n.of(context).aboutUser,
+                              style: TextStyle(
+                                color: theme.colorScheme.secondary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.edit_outlined),
+                              tooltip: L10n.of(context).editAbout,
+                              onPressed: controller.setBioAction,
+                            ),
+                          ),
+                          FutureBuilder<ProfileBio?>(
+                            future: controller.bioFuture,
+                            builder: (context, snapshot) {
+                              final bio = snapshot.data;
+                              if (snapshot.connectionState !=
+                                  ConnectionState.done) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  16,
+                                ),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: bio == null
+                                      ? Text(
+                                          L10n.of(context).notSet,
+                                          style: TextStyle(
+                                            color: theme.colorScheme.outline,
+                                          ),
+                                        )
+                                      : ProfileBioContent(bio: bio),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

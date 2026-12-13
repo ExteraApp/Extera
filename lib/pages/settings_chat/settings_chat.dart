@@ -2,11 +2,11 @@ import 'package:collection/collection.dart';
 import 'package:emojis/emoji.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:slugify/slugify.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
+import 'package:extera_next/utils/image_packs_extension.dart';
 import 'package:extera_next/widgets/emoji_picker.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
@@ -42,68 +42,7 @@ class SettingsChatController extends State<SettingsChat> {
   Map<String, ImagePackContent> getImagePacks(
     Client client, [
     ImagePackUsage? usage,
-  ]) {
-    final allMxcs = <Uri>{}; // used for easy deduplication
-    final packs = <String, ImagePackContent>{};
-
-    void addImagePack(BasicEvent? event, {Room? room, String? slug}) {
-      if (event == null) return;
-      final imagePack = event.parsedImagePackContent;
-      final finalSlug = slugify(slug ?? 'pack');
-      for (final entry in imagePack.images.entries) {
-        final image = entry.value;
-        if (allMxcs.contains(image.url)) {
-          continue;
-        }
-        final imageUsage = image.usage ?? imagePack.pack.usage;
-        if (usage != null &&
-            imageUsage != null &&
-            !imageUsage.contains(usage)) {
-          continue;
-        }
-        packs
-                .putIfAbsent(
-                  finalSlug,
-                  () => ImagePackContent.fromJson({})
-                    ..pack.displayName =
-                        imagePack.pack.displayName ??
-                        room?.getLocalizedDisplayname() ??
-                        finalSlug
-                    ..pack.avatarUrl = imagePack.pack.avatarUrl ?? room?.avatar
-                    ..pack.attribution = imagePack.pack.attribution,
-                )
-                .images[entry.key] =
-            image;
-        allMxcs.add(image.url);
-      }
-    }
-
-    // first we add the user image pack
-    addImagePack(client.accountData['im.ponies.user_emotes'], slug: 'user');
-    // next we add all the external image packs
-    final packRooms = client.accountData['im.ponies.emote_rooms'];
-    final rooms = packRooms?.content.tryGetMap<String, Object?>('rooms');
-    if (packRooms != null && rooms != null) {
-      for (final roomEntry in rooms.entries) {
-        final roomId = roomEntry.key;
-        final room = client.getRoomById(roomId);
-        final roomEntryValue = roomEntry.value;
-        if (room != null && roomEntryValue is Map<String, Object?>) {
-          for (final stateKeyEntry in roomEntryValue.entries) {
-            final stateKey = stateKeyEntry.key;
-            final fallbackSlug =
-                '${room.getLocalizedDisplayname()}-${stateKey.isNotEmpty ? '$stateKey-' : ''}${room.id}';
-            addImagePack(
-              room.getState('im.ponies.room_emotes', stateKey),
-              room: room,
-              slug: fallbackSlug,
-            );
-          }
-        }
-      }
-    }
-    return packs;
-  }
+  ]) => client.getGlobalImagePacks(usage);
 
   void changeDefaultReaction() async {
     final client = Matrix.of(context).client;

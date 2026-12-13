@@ -26,6 +26,7 @@ import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import 'package:extera_next/widgets/mxc_image_viewer.dart';
 import 'package:extera_next/widgets/presence_builder.dart';
+import 'package:extera_next/widgets/profile_bio_content.dart';
 import 'package:extera_next/widgets/rich_presence_card.dart';
 
 class ProfileView extends StatelessWidget {
@@ -128,6 +129,7 @@ class ProfileView extends StatelessWidget {
         L10n.of(context).user;
     final theme = Theme.of(context);
     final avatar = profile.avatarUrl;
+    final bio = controller.bio;
 
     return Scaffold(
       appBar: AppBar(
@@ -448,6 +450,34 @@ class ProfileView extends StatelessWidget {
               child: Column(
                 mainAxisSize: .max,
                 children: [
+                  if (bio != null) ...[
+                    Material(
+                      clipBehavior: .hardEdge,
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      borderRadius: borderRadius,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            title: Text(
+                              L10n.of(context).aboutUser,
+                              style: TextStyle(
+                                color: theme.colorScheme.secondary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const .fromLTRB(16, 0, 16, 16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: ProfileBioContent(bio: bio),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (controller.richPresences?.isNotEmpty ?? false) ...[
                     RichPresenceContent(presences: controller.richPresences!),
                     const SizedBox(height: 8),
@@ -482,38 +512,6 @@ class ProfileView extends StatelessWidget {
                             );
                           },
                         ),
-                        if (controller.about != null &&
-                            controller.about!.isNotEmpty) ...[
-                          const ListDivider(),
-                          ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: theme.colorScheme.secondary,
-                              child: Icon(
-                                Icons.wysiwyg,
-                                color: theme.colorScheme.onSecondary,
-                              ),
-                            ),
-                            title: Linkify(
-                              text: controller.about!,
-                              textScaleFactor: MediaQuery.textScalerOf(
-                                context,
-                              ).scale(1),
-                              style: const TextStyle(fontSize: 16),
-                              options: const LinkifyOptions(humanize: false),
-                              linkStyle: TextStyle(
-                                color: theme.colorScheme.secondary,
-                                decoration: TextDecoration.underline,
-                                decorationColor: theme.colorScheme.secondary,
-                              ),
-                              onOpen: (link) => UrlLauncher(
-                                context,
-                                link.url,
-                                link.text,
-                              ).launchUrl(),
-                            ),
-                            subtitle: Text(L10n.of(context).aboutUser),
-                          ),
-                        ],
                         if (controller.tz != null &&
                             controller.tz!.isNotEmpty) ...[
                           const ListDivider(),
