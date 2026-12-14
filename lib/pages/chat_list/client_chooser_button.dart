@@ -1,3 +1,4 @@
+import 'package:extera_next/config/app_config.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -7,6 +8,7 @@ import 'package:extera_next/pages/download_manager/download_manager_view.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 import '../../utils/fluffy_share.dart';
 import 'chat_list.dart';
 
@@ -93,6 +95,16 @@ class ClientChooserButton extends StatelessWidget {
             const Icon(Icons.settings_outlined),
             const SizedBox(width: 18),
             Text(L10n.of(context).settings),
+          ],
+        ),
+      ),
+      PopupMenuItem(
+        value: SettingsAction.donate,
+        child: Row(
+          children: [
+            const Icon(Icons.favorite, color: Colors.red),
+            const SizedBox(width: 18),
+            Text(L10n.of(context).supportDevelopment),
           ],
         ),
       ),
@@ -243,6 +255,9 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.downloads:
           DownloadManagerView.showDownloads(context);
           break;
+        case SettingsAction.donate:
+          launchUrlString(AppConfig.donateUrl);
+          break;
       }
     }
   }
@@ -257,4 +272,5 @@ enum SettingsAction {
   settings,
   archive,
   notifications,
+  donate,
 }
