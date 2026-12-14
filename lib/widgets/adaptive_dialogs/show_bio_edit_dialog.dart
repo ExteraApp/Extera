@@ -4,8 +4,8 @@ import 'package:emojis/emoji.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/image_packs_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/dialog_text_field.dart';
 import 'package:extera_next/widgets/emoji_picker.dart';
@@ -35,28 +35,107 @@ class _BioEditorDialogState extends State<_BioEditorDialog> {
   late final TextEditingController textController = TextEditingController(
     text: widget.initialText,
   );
-  final emojiFocus = FocusNode();
-  bool showEmojiPicker = false;
 
-  @override
-  void initState() {
-    super.initState();
-    emojiFocus.addListener(_emojiFocusListener);
-  }
+  Future<void> _emojiPickerAction() async {
+    FocusScope.of(context).unfocus();
+    final imagePacks = Matrix.of(
+      context,
+    ).client.getGlobalImagePacks(ImagePackUsage.emoticon);
+    final recentEmojis = Matrix.of(context).client.recentEmojis.entries
+        .sortedByCompare((element) => element.value, (a, b) => b - a)
+        .map((entry) => entry.key)
+        .map((recent) {
+          // MXC custom emoji
+          if (recent.startsWith('mxc://')) {
+            for (final entry in imagePacks.entries) {
+              for (final imgEntry in entry.value.images.entries) {
+                final url = imgEntry.value.url.toString();
+                if (url == recent) {
+                  return PickerEmoji.custom(
+                    name: imgEntry.key,
+                    customData: url,
+                    categoryId: entry.key,
+                  );
+                }
+              }
+            }
 
-  void _emojiFocusListener() {
-    if (emojiFocus.hasFocus && showEmojiPicker) {
-      setState(() => showEmojiPicker = false);
-    }
-  }
+            // fallback: keep the MXC url as custom data
+            return PickerEmoji.custom(
+              name: recent,
+              customData: recent,
+              categoryId: null,
+            );
+          }
 
-  void _emojiPickerAction() {
-    if (showEmojiPicker) {
-      emojiFocus.requestFocus();
-    } else {
-      emojiFocus.unfocus();
-    }
-    setState(() => showEmojiPicker = !showEmojiPicker);
+          // Try to find a matching standard Emoji by char, name or shortName
+          Emoji? found;
+          final all = Emoji.all();
+          try {
+            found = all.firstWhere(
+              (e) =>
+                  e.char == recent || e.name == recent || e.shortName == recent,
+            );
+          } catch (_) {
+            found = null;
+          }
+
+          if (found != null) {
+            return PickerEmoji.standard(found);
+          }
+
+          // fallback: treat as custom string
+          return PickerEmoji.custom(
+            name: recent,
+            customData: recent,
+            categoryId: null,
+          );
+        })
+        .toList();
+
+    await showAdaptiveBottomSheet<void>(
+      context: context,
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: Text(L10n.of(context).emojis),
+          leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
+        ),
+        body: SizedBox(
+          height: double.infinity,
+          child: MatrixEmojiPicker(
+            onEmojiSelected: _typeEmoji,
+            onBackspacePressed: _emojiBackspace,
+            recentEmojis: recentEmojis,
+            customCategories: imagePacks.entries
+                .map(
+                  (entry) => CustomCategory(
+                    id: entry.key,
+                    name: entry.value.pack.displayName!,
+                    icon: MxcImage(
+                      uri: entry.value.images.values.first.url,
+                      width: 32,
+                      height: 32,
+                      cacheKey: entry.value.images.values.first.url.toString(),
+                    ),
+                    emojis: entry.value.images.map((name, content) {
+                      return MapEntry(name, content.url.toString());
+                    }),
+                  ),
+                )
+                .toList(),
+            customEmojiBuilder: (context, name, size) {
+              return MxcImage(
+                uri: Uri.parse(name),
+                width: 32,
+                height: 32,
+                cacheKey: name,
+                animated: true,
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   void _typeEmoji(Category? _, PickerEmoji emoji) {
@@ -137,61 +216,6 @@ class _BioEditorDialogState extends State<_BioEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final imagePacks = Matrix.of(
-      context,
-    ).client.getGlobalImagePacks(ImagePackUsage.emoticon);
-    final recentEmojis = Matrix.of(context).client.recentEmojis.entries
-        .sortedByCompare((element) => element.value, (a, b) => b - a)
-        .map((entry) => entry.key)
-        .map((recent) {
-          // MXC custom emoji
-          if (recent.startsWith('mxc://')) {
-            for (final entry in imagePacks.entries) {
-              for (final imgEntry in entry.value.images.entries) {
-                final url = imgEntry.value.url.toString();
-                if (url == recent) {
-                  return PickerEmoji.custom(
-                    name: imgEntry.key,
-                    customData: url,
-                    categoryId: entry.key,
-                  );
-                }
-              }
-            }
-
-            // fallback: keep the MXC url as custom data
-            return PickerEmoji.custom(
-              name: recent,
-              customData: recent,
-              categoryId: null,
-            );
-          }
-
-          // Try to find a matching standard Emoji by char, name or shortName
-          Emoji? found;
-          final all = Emoji.all();
-          try {
-            found = all.firstWhere(
-              (e) =>
-                  e.char == recent || e.name == recent || e.shortName == recent,
-            );
-          } catch (_) {
-            found = null;
-          }
-
-          if (found != null) {
-            return PickerEmoji.standard(found);
-          }
-
-          // fallback: treat as custom string
-          return PickerEmoji.custom(
-            name: recent,
-            customData: recent,
-            categoryId: null,
-          );
-        })
-        .toList();
-
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 512),
       child: AlertDialog.adaptive(
@@ -201,74 +225,14 @@ class _BioEditorDialogState extends State<_BioEditorDialog> {
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 256),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DialogTextField(
-                hintText: L10n.of(context).aboutExample,
-                controller: textController,
-                focusNode: emojiFocus,
-                initialText: widget.initialText,
-                minLines: 3,
-                maxLines: null,
-                maxLength: 2048,
-                counterText: '',
-              ),
-              ClipRect(
-                child: AnimatedSize(
-                  duration: FluffyThemes.animationDuration,
-                  curve: FluffyThemes.animationCurve,
-                  child: showEmojiPicker
-                      ? SizedBox(
-                          height: MediaQuery.sizeOf(context).height / 3,
-                          child: MatrixEmojiPicker(
-                            onEmojiSelected: _typeEmoji,
-                            onBackspacePressed: _emojiBackspace,
-                            recentEmojis: recentEmojis,
-                            customCategories: imagePacks.entries
-                                .map(
-                                  (entry) => CustomCategory(
-                                    id: entry.key,
-                                    name: entry.value.pack.displayName!,
-                                    icon: MxcImage(
-                                      uri: entry.value.images.values.first.url,
-                                      width: 32,
-                                      height: 32,
-                                      cacheKey: entry
-                                          .value
-                                          .images
-                                          .values
-                                          .first
-                                          .url
-                                          .toString(),
-                                    ),
-                                    emojis: entry.value.images.map((
-                                      name,
-                                      content,
-                                    ) {
-                                      return MapEntry(
-                                        name,
-                                        content.url.toString(),
-                                      );
-                                    }),
-                                  ),
-                                )
-                                .toList(),
-                            customEmojiBuilder: (context, name, size) {
-                              return MxcImage(
-                                uri: Uri.parse(name),
-                                width: 32,
-                                height: 32,
-                                cacheKey: name,
-                                animated: true,
-                              );
-                            },
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ],
+          child: DialogTextField(
+            hintText: L10n.of(context).aboutExample,
+            controller: textController,
+            initialText: widget.initialText,
+            minLines: 3,
+            maxLines: null,
+            maxLength: 2048,
+            counterText: '',
           ),
         ),
         actions: [
@@ -276,11 +240,7 @@ class _BioEditorDialogState extends State<_BioEditorDialog> {
             mainAxisSize: MainAxisSize.max,
             children: [
               IconButton(
-                icon: Icon(
-                  showEmojiPicker
-                      ? Icons.emoji_emotions
-                      : Icons.emoji_emotions_outlined,
-                ),
+                icon: const Icon(Icons.emoji_emotions_outlined),
                 tooltip: L10n.of(context).emojis,
                 onPressed: _emojiPickerAction,
               ),
@@ -309,8 +269,6 @@ class _BioEditorDialogState extends State<_BioEditorDialog> {
 
   @override
   void dispose() {
-    emojiFocus.removeListener(_emojiFocusListener);
-    emojiFocus.dispose();
     textController.dispose();
     super.dispose();
   }
