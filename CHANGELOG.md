@@ -4,6 +4,7 @@
 - A setting entry to clear recent emojis (@villetacore)
 - Space UX changes
 - Ban handling
+- Add **opt-in** metrics (disabled by default)
 
 ## Extera 26.6.0
 - Translate into Czech (@silly_gander)
