@@ -1,6 +1,6 @@
 {
 	"@@locale": "pl",
-	"@@last_modified": "2026-12-04T14:02:23.672Z",
+	"@@last_modified": "2026-12-14T09:38:16.592Z",
 	"@choicesSelected": {
 		"type": "String",
 		"placeholders": {
@@ -4328,5 +4328,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Włącz metryki",
+	"enableMetricsDescription": "Codziennie wysyłaj ping do Extera",
+	"analyticsOptInTitle": "Daj nam znać, że projekt żyje",
+	"analyticsOptInMessage": "Czy chcesz wysyłać anonimowe statystyki użytkowania? Zbieramy tylko język aplikacji, wersję aplikacji i platformę. Nie zbieramy twojego Matrix ID, wiadomości, kontaktów ani żadnych innych danych osobowych.",
+	"clearRecentEmojis": "Wyczyść ostatnie emoji",
+	"clearRecentEmojisConfirmation": "Wyczyścić historię ostatnich emoji dla tego konta?",
+	"forgetChat": "Zapomnij czat",
+	"forgetSpace": "Zapomnij przestrzeń",
+	"youHaveBeenBannedFromThisSpace": "Zbanowano cię w tej przestrzeni",
+	"profileInfoNotLoaded": "Część informacji profilu nie została wczytana, ponieważ ten użytkownik jest ignorowany lub zbanowany.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

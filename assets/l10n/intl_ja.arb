@@ -32,7 +32,7 @@
 	"cleanExif": "EXIFを削除",
 	"cleanExifDescription": "送信前に画像からEXIFメタデータ（カメラモデル、位置情報、時刻）を削除します。",
 	"@@locale": "ja",
-	"@@last_modified": "2026-12-04T14:00:53.394Z",
+	"@@last_modified": "2026-12-14T09:37:11.799Z",
 	"doNotSendIfCantClean": "クリーンできない画像を送信しない",
 	"doNotSendIfCantCleanDescription": "EXIFメタデータを削除できない場合、画像を送信しません",
 	"repeatPassword": "パスワードを再入力",
@@ -4329,5 +4329,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "メトリクスを有効にする",
+	"enableMetricsDescription": "毎日 Extera に ping を送信します",
+	"analyticsOptInTitle": "プロジェクトが生きていることを知らせてください",
+	"analyticsOptInMessage": "匿名の使用統計を送信しますか？収集するのはアプリの言語、アプリのバージョン、プラットフォームのみです。Matrix ID、メッセージ、連絡先、その他の個人データは収集しません。",
+	"clearRecentEmojis": "最近の絵文字を消去",
+	"clearRecentEmojisConfirmation": "このアカウントの最近の絵文字履歴を消去しますか？",
+	"forgetChat": "チャットを忘れる",
+	"forgetSpace": "スペースを忘れる",
+	"youHaveBeenBannedFromThisSpace": "このスペースからBANされました",
+	"profileInfoNotLoaded": "このユーザーは無視されているかBANされているため、一部のプロフィール情報が読み込まれませんでした。",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

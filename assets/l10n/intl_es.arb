@@ -128,7 +128,7 @@
 	"chatBackup": "Copia de seguridad de claves",
 	"pinCode": "Código PIN",
 	"@@locale": "es",
-	"@@last_modified": "2026-12-04T14:01:04.155Z",
+	"@@last_modified": "2026-12-14T09:37:21.520Z",
 	"chatBackupDescription": "La copia de seguridad de las claves está protegida con una clave de recuperación. Guárdala en un lugar seguro.",
 	"chatDetails": "Configuración del chat",
 	"chatHasBeenAddedToThisSpace": "El chat ha sido añadido a este espacio",
@@ -4329,5 +4329,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Activar métricas",
+	"enableMetricsDescription": "Enviar un ping a Extera diariamente",
+	"analyticsOptInTitle": "Déjanos saber que el proyecto sigue vivo",
+	"analyticsOptInMessage": "¿Quieres enviar estadísticas de uso anónimas? Solo recopilamos el idioma de la aplicación, la versión de la aplicación y la plataforma. No recopilamos tu ID de Matrix, mensajes, contactos ni ningún otro dato personal.",
+	"clearRecentEmojis": "Borrar emojis recientes",
+	"clearRecentEmojisConfirmation": "¿Borrar el historial de emojis recientes de esta cuenta?",
+	"forgetChat": "Olvidar chat",
+	"forgetSpace": "Olvidar espacio",
+	"youHaveBeenBannedFromThisSpace": "Se te ha prohibido el acceso a este espacio",
+	"profileInfoNotLoaded": "Parte de la información del perfil no se cargó porque este usuario está ignorado o vetado.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

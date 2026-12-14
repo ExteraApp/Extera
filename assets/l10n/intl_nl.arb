@@ -1,6 +1,6 @@
 {
 	"@@locale": "nl",
-	"@@last_modified": "2026-12-04T14:01:19.579Z",
+	"@@last_modified": "2026-12-14T09:37:33.607Z",
 	"@choicesSelected": {
 		"type": "String",
 		"placeholders": {
@@ -4329,5 +4329,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Statistieken inschakelen",
+	"enableMetricsDescription": "Dagelijks een ping naar Extera sturen",
+	"analyticsOptInTitle": "Laat ons weten dat het project nog leeft",
+	"analyticsOptInMessage": "Wil je anonieme gebruiksstatistieken versturen? We verzamelen alleen de taal van je app, de app-versie en het platform. We verzamelen je Matrix-ID, berichten, contacten of andere persoonlijke gegevens niet.",
+	"clearRecentEmojis": "Recent gebruikte emoji's wissen",
+	"clearRecentEmojisConfirmation": "De geschiedenis van recent gebruikte emoji's voor dit account wissen?",
+	"forgetChat": "Chat vergeten",
+	"forgetSpace": "Ruimte vergeten",
+	"youHaveBeenBannedFromThisSpace": "Je bent verbannen uit deze ruimte",
+	"profileInfoNotLoaded": "Sommige profielinformatie is niet geladen omdat deze gebruiker genegeerd of verbannen is.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

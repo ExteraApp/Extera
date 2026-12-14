@@ -1,6 +1,6 @@
 {
 	"@@locale": "tr",
-	"@@last_modified": "2026-12-04T14:02:07.612Z",
+	"@@last_modified": "2026-12-14T09:38:04.153Z",
 	"@choicesSelected": {
 		"type": "String",
 		"placeholders": {
@@ -4328,5 +4328,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Metrikleri etkinleştir",
+	"enableMetricsDescription": "Extera'ya her gün ping gönder",
+	"analyticsOptInTitle": "Projenin hâlâ ayakta olduğunu bize bildirin",
+	"analyticsOptInMessage": "Anonim kullanım istatistikleri göndermek ister misiniz? Yalnızca uygulama dilinizi, uygulama sürümünüzü ve platformunuzu topluyoruz. Matrix kimliğinizi, mesajlarınızı, kişilerinizi veya diğer kişisel verilerinizi toplamıyoruz.",
+	"clearRecentEmojis": "Son emojileri temizle",
+	"clearRecentEmojisConfirmation": "Bu hesap için son emoji geçmişi temizlensin mi?",
+	"forgetChat": "Sohbeti unut",
+	"forgetSpace": "Alanı unut",
+	"youHaveBeenBannedFromThisSpace": "Bu alandan yasaklandınız",
+	"profileInfoNotLoaded": "Bu kullanıcı yok sayıldığı veya yasaklandığı için bazı profil bilgileri yüklenmedi.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

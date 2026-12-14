@@ -1,6 +1,6 @@
 {
 	"@@locale": "de",
-	"@@last_modified": "2026-12-04T14:01:30.170Z",
+	"@@last_modified": "2026-12-14T09:37:44.656Z",
 	"alwaysUse24HourFormat": "true",
 	"@alwaysUse24HourFormat": {
 		"description": "Set to true to always display time of day in 24 hour format."
@@ -4448,5 +4448,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Metriken aktivieren",
+	"enableMetricsDescription": "Täglich einen Ping an Extera senden",
+	"analyticsOptInTitle": "Lassen Sie uns wissen, dass das Projekt lebt",
+	"analyticsOptInMessage": "Möchten Sie anonyme Nutzungsstatistiken senden? Wir erfassen nur Ihre App-Sprache, App-Version und Plattform. Wir erfassen nicht Ihre Matrix-ID, Nachrichten, Kontakte oder andere personenbezogene Daten.",
+	"clearRecentEmojis": "Kürzlich verwendete Emojis löschen",
+	"clearRecentEmojisConfirmation": "Verlauf der kürzlich verwendeten Emojis für dieses Konto löschen?",
+	"forgetChat": "Chat vergessen",
+	"forgetSpace": "Space vergessen",
+	"youHaveBeenBannedFromThisSpace": "Sie wurden aus diesem Space verbannt",
+	"profileInfoNotLoaded": "Einige Profilinformationen wurden nicht geladen, da dieser Benutzer ignoriert oder verbannt wurde.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

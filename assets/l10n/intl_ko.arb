@@ -1,6 +1,6 @@
 {
 	"@@locale": "ko",
-	"@@last_modified": "2026-12-04T14:00:04.819Z",
+	"@@last_modified": "2026-12-14T09:37:00.214Z",
 	"about": "소개",
 	"@about": {
 		"type": "String",
@@ -4422,5 +4422,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "메트릭 활성화",
+	"enableMetricsDescription": "매일 Extera로 핑 보내기",
+	"analyticsOptInTitle": "프로젝트가 살아 있음을 알려주세요",
+	"analyticsOptInMessage": "익명 사용 통계를 보내시겠습니까? 앱 언어, 앱 버전, 플랫폼만 수집합니다. Matrix ID, 메시지, 연락처 또는 기타 개인 데이터는 수집하지 않습니다.",
+	"clearRecentEmojis": "최근 이모지 지우기",
+	"clearRecentEmojisConfirmation": "이 계정의 최근 이모지 기록을 지우시겠습니까?",
+	"forgetChat": "채팅 잊기",
+	"forgetSpace": "스페이스 잊기",
+	"youHaveBeenBannedFromThisSpace": "이 스페이스에서 차단되었습니다",
+	"profileInfoNotLoaded": "이 사용자가 무시 또는 차단되어 일부 프로필 정보를 불러오지 못했습니다.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

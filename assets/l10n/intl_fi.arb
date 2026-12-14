@@ -128,7 +128,7 @@
 	"yourChatBackupHasBeenSetUp": "Avainvarmuuskopiosi on määritetty.",
 	"chatBackup": "Avainvarmuuskopio",
 	"@@locale": "fi",
-	"@@last_modified": "2026-12-04T14:02:49.460Z",
+	"@@last_modified": "2026-12-14T09:38:30.132Z",
 	"chatBackupDescription": "Vanhat viestisi on suojattu palautusavaimella. Varmista, ettet menetä sitä.",
 	"chatDetails": "Keskustelun tiedot",
 	"chatHasBeenAddedToThisSpace": "Keskustelu on lisätty tähän tilaan",
@@ -4328,5 +4328,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Ota analytiikka käyttöön",
+	"enableMetricsDescription": "Lähetä ping Exteraan päivittäin",
+	"analyticsOptInTitle": "Kerro meille, että projekti on elossa",
+	"analyticsOptInMessage": "Haluatko lähettää anonyymeja käyttötilastoja? Keräämme vain sovelluksen kielen, sovellusversion ja alustan. Emme kerää Matrix-tunnustasi, viestejäsi, yhteystietojasi emmekä muita henkilötietoja.",
+	"clearRecentEmojis": "Tyhjennä viimeisimmät emojit",
+	"clearRecentEmojisConfirmation": "Tyhjennetäänkö tämän tilin viimeaikaisten emojien historia?",
+	"forgetChat": "Unohda keskustelu",
+	"forgetSpace": "Unohda tila",
+	"youHaveBeenBannedFromThisSpace": "Sinut on bannattu tästä tilasta",
+	"profileInfoNotLoaded": "Osa profiilitiedoista jäi lataamatta, koska tämä käyttäjä on jätetty huomiotta tai bannattu.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }

@@ -1,6 +1,6 @@
 {
 	"@@locale": "uk",
-	"@@last_modified": "2026-12-04T14:01:47.694Z",
+	"@@last_modified": "2026-12-14T09:37:53.722Z",
 	"@choicesSelected": {
 		"type": "String",
 		"placeholders": {
@@ -4328,5 +4328,30 @@
 			}
 		}
 	},
-	"@hiddenMessage": {}
+	"@hiddenMessage": {},
+	"enableMetrics": "Увімкнути аналітику",
+	"enableMetricsDescription": "Щодня надсилати пінг до Extera",
+	"analyticsOptInTitle": "Дайте нам знати, що проєкт живий",
+	"analyticsOptInMessage": "Бажаєте надсилати анонімну статистику використання? Ми збираємо лише мову застосунку, версію застосунку та платформу. Ми не збираємо ваш Matrix ID, повідомлення, контакти чи будь-які інші особисті дані.",
+	"clearRecentEmojis": "Очистити нещодавні емодзі",
+	"clearRecentEmojisConfirmation": "Очистити історію нещодавніх емодзі для цього облікового запису?",
+	"forgetChat": "Забути чат",
+	"forgetSpace": "Забути простір",
+	"youHaveBeenBannedFromThisSpace": "Вас заблокували в цьому просторі",
+	"profileInfoNotLoaded": "Частину інформації профілю не завантажено, оскільки користувача ігнорують або заблоковано.",
+	"@clearRecentEmojis": {},
+	"@clearRecentEmojisConfirmation": {},
+	"@forgetChat": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@forgetSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@youHaveBeenBannedFromThisSpace": {
+		"type": "String",
+		"placeholders": {}
+	},
+	"@profileInfoNotLoaded": {}
 }
