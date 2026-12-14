@@ -37,6 +37,8 @@ abstract class AppConfig {
   static String _privacyUrl =
       'https://source.extera.xyz/Extera/Extera/src/branch/main/PRIVACY.md';
 
+  static const String metricsUrl = 'https://metric.extera.xyz/ping';
+
   static String get privacyUrl => _privacyUrl;
   static const String website = 'https://extera.xyz';
   static const String enablePushTutorial =

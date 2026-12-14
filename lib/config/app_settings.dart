@@ -18,6 +18,8 @@ enum AppSettings<T> {
     'xyz.extera.neurogateUrl',
     'https://neurogate.extera.xyz',
   ),
+  metricsEnabled<String>('xyz.extera.metricsEnabled', 'ask'), // no | yes | ask
+  lastDateMetricSent<String>('xyz.extera.lastDateMetricSent', ''),
   appTitleText<String>('xyz.extera.titleBarText', 'app'), // app | user
   textMessageMaxLength<int>('xyz.extera.textMessageMaxLength', 20000),
   emojiSuggestionLocale<String>('xyz.extera.emojiSuggestionLocale', 'en'),

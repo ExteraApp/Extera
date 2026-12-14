@@ -129,6 +129,8 @@ class SettingsSecurityView extends StatelessWidget {
                               ),
                             ),
                           ),
+                          _MetricsSwitchListTile(),
+                          const ListDivider(),
                           SettingsSwitchListTile.adaptive(
                             title: L10n.of(context).hideAvatarsInInvites,
                             subtitle: L10n.of(
@@ -402,5 +404,27 @@ extension on ShareKeysWith {
       case ShareKeysWith.directlyVerifiedOnly:
         return l10n.verifiedDevicesOnly;
     }
+  }
+}
+
+class _MetricsSwitchListTile extends StatefulWidget {
+  const _MetricsSwitchListTile();
+
+  @override
+  State<_MetricsSwitchListTile> createState() => _MetricsSwitchListTileState();
+}
+
+class _MetricsSwitchListTileState extends State<_MetricsSwitchListTile> {
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile.adaptive(
+      title: Text(L10n.of(context).enableMetrics),
+      subtitle: Text(L10n.of(context).enableMetricsDescription),
+      value: AppSettings.metricsEnabled.value == 'yes',
+      onChanged: (value) async {
+        await AppSettings.metricsEnabled.setItem(value ? 'yes' : 'no');
+        setState(() {});
+      },
+    );
   }
 }
