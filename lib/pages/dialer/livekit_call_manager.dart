@@ -18,6 +18,10 @@ class LiveKitCallManager {
   bool _disposed = false;
 
   lk.Room? _room;
+
+  /// Subscribe-only connections to remote members' LiveKit services, keyed by
+  /// normalized service URL.
+  final Map<String, lk.Room> subscriberRooms = {};
   String? callStateKey;
   Client? client;
 
@@ -63,7 +67,17 @@ class LiveKitCallManager {
   }
 
   void _updateParticipantCount() {
-    participantCount.value = _room?.remoteParticipants.length ?? 0;
+    var count = _room?.remoteParticipants.length ?? 0;
+    for (final room in subscriberRooms.values) {
+      count += room.remoteParticipants.length;
+    }
+    participantCount.value = count;
+  }
+
+  void refreshParticipantCount() {
+    try {
+      _updateParticipantCount();
+    } catch (_) {}
   }
 
   void _onRoomChanged() {
@@ -127,6 +141,7 @@ class LiveKitCallManager {
     final stateKey = callStateKey;
     final roomId = _currentRoomId;
     final route = _currentCallRoute;
+    final subscribers = subscriberRooms.values.toList();
     endCall();
 
     if (route?.isActive ?? false) {
@@ -141,6 +156,15 @@ class LiveKitCallManager {
 
     // Background call with the screen closed: replicate the screen's
     // _cleanupCall sequence.
+    subscriberRooms.clear();
+    for (final subscriber in subscribers) {
+      try {
+        await subscriber.disconnect();
+      } catch (_) {}
+      try {
+        await subscriber.dispose();
+      } catch (_) {}
+    }
     try {
       await room?.localParticipant?.setCameraEnabled(false);
     } catch (_) {}

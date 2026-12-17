@@ -19,13 +19,15 @@ import 'package:extera_next/utils/foreground_task_manager.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
+import 'package:extera_next/utils/matrix_live_kit_calls/livekit_service_url.dart';
+import 'package:extera_next/utils/matrix_live_kit_calls/livekit_subscriber_transport.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
 class LiveKitCallScreen extends StatefulWidget {
   final String roomId;
-  final List<String> liveKitServiceUrls;
+  final List<Uri> liveKitServiceUrls;
   final String? callStateKey;
   final bool noNotification;
 
@@ -58,6 +60,10 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
   Timer? _membershipRefreshTimer;
   Room? room;
 
+  Uri? _publisherServiceUrl;
+  final Set<String> _subscriberConnecting = {};
+  Set<String> _knownMemberIdentities = {};
+
   /// Latest encryption key index received per remote membership identity.
   /// Used to drop out-of-order keys and to resync receiver frame cryptors.
   final Map<String, int> _latestRemoteKeyIndex = {};
@@ -79,6 +85,9 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
           false;
 
       _setupRoomListeners();
+      for (final subscriberRoom in manager.subscriberRooms.values) {
+        _attachSubscriberListeners(subscriberRoom);
+      }
       // The previous screen state was disposed and cancelled the matrix
       // listeners with it. Re-register them, otherwise incoming E2EE keys
       // from other members are silently dropped after re-entering a call.
@@ -86,6 +95,13 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
         _registerMatrixListeners(_client!);
 
         room = _client!.getRoomById(widget.roomId);
+        _publisherServiceUrl = normalizeLiveKitServiceUrl(
+          room?.ownMatrixRtcMembership?.fociPreferred
+              .where((focus) => focus.type == 'livekit')
+              .map((focus) => focus.livekitServiceUrl)
+              .firstOrNull,
+        );
+        unawaited(_syncSubscriberRooms());
       }
       // The call kept running while this screen was closed; make sure our
       // membership keeps being refreshed.
@@ -219,7 +235,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
 
   Future<void> _onCallEncryptionKeys(CallKeysEvent event) async {
     final callKeys = event.callKeysContent;
-    final keyProvider = _keyProvider;
+    final keyProvider = _activeKeyProvider;
     if (keyProvider == null) {
       ErrorReporter(
         null,
@@ -259,15 +275,25 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     // were subscribed before the key arrived) stay pinned at their old key
     // index and would never decrypt. Re-apply the latest index so they pick
     // up the newly available key immediately.
-    try {
-      await _room?.e2eeManager?.setKeyIndex(
-        index,
-        participantIdentity: identity,
-      );
-    } catch (e) {
-      Logs().d('DEBUG: failed to resync e2ee cryptors for $identity: $e');
+    for (final room in _allRooms) {
+      try {
+        await room.e2eeManager?.setKeyIndex(
+          index,
+          participantIdentity: identity,
+        );
+      } catch (e) {
+        Logs().d('DEBUG: failed to resync e2ee cryptors for $identity: $e');
+      }
     }
   }
+
+  lk.BaseKeyProvider? get _activeKeyProvider =>
+      _keyProvider ?? _room?.roomOptions.encryption?.keyProvider;
+
+  List<lk.Room> get _allRooms => [
+    ?_room,
+    ...LiveKitCallManager().subscriberRooms.values,
+  ];
 
   /// Generates/shares our E2EE key. [roomOverride] must be passed when this
   /// is called during [_connect] where [_room] is not yet assigned.
@@ -379,7 +405,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
             .map(
               (u) => {
                 'type': 'livekit',
-                'livekit_service_url': u,
+                'livekit_service_url': u.toString(),
                 'livekit_alias': widget.roomId,
               },
             )
@@ -440,7 +466,12 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
               ) ??
               false,
         )
-        .listen((_) => _createKeyAndShare());
+        .listen(_onCallMembershipChanged);
+  }
+
+  void _onCallMembershipChanged(Object _) {
+    _createKeyAndShare();
+    _syncSubscriberRooms();
   }
 
   Future<void> _connect() async {
@@ -507,7 +538,9 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
             roomId: widget.roomId,
             deviceId: deviceId,
             jwtServiceUrl: jwtServiceUrl,
+            client: client.httpClient,
           );
+          _publisherServiceUrl = normalizeLiveKitServiceUrl(jwtServiceUrl);
           Logs().d('LiveKit OK: $jwtServiceUrl → ${creds.url}');
 
           room = lk.Room(
@@ -593,6 +626,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
       LiveKitCallManager().client = _client;
 
       _setupRoomListeners();
+      unawaited(_syncSubscriberRooms());
 
       Logs().d(
         'DEBUG: connected, remote participants: ${_room!.remoteParticipants.length}',
@@ -680,22 +714,200 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     });
   }
 
+  /// Creates or tears down subscribe-only LiveKit connections so that each
+  /// distinct LiveKit service used by other active members is represented.
+  /// The local trusted service remains the only publishing target.
+  Future<void> _syncSubscriberRooms() async {
+    if (_disposed) return;
+    final client = _client;
+    final matrixRoom = client?.getRoomById(widget.roomId);
+    if (client == null || matrixRoom == null || _room == null) return;
+
+    final members = matrixRoom.getActiveMatrixRtcMembers();
+    _knownMemberIdentities = members
+        .map((member) => member.membershipId)
+        .whereType<String>()
+        .toSet();
+
+    final localUrls = <Uri>[
+      ?_publisherServiceUrl,
+      ...widget.liveKitServiceUrls,
+    ];
+    final desired = selectLiveKitSubscriberUrls(
+      members: members,
+      localUrls: localUrls,
+    );
+    final desiredKeys = desired.map((url) => url.toString()).toSet();
+    final manager = LiveKitCallManager();
+
+    for (final key in manager.subscriberRooms.keys.toList()) {
+      if (desiredKeys.contains(key)) continue;
+      final room = manager.subscriberRooms.remove(key);
+      if (room != null) await _disposeSubscriberRoom(room);
+    }
+
+    for (final url in desired) {
+      final key = url.toString();
+      if (manager.subscriberRooms.containsKey(key) ||
+          _subscriberConnecting.contains(key)) {
+        continue;
+      }
+      _subscriberConnecting.add(key);
+      unawaited(_connectSubscriber(url));
+    }
+
+    if (mounted) setState(() {});
+    manager.refreshParticipantCount();
+  }
+
+  Future<void> _connectSubscriber(Uri serviceUrl) async {
+    final key = serviceUrl.toString();
+    final client = _client;
+    if (client == null || _disposed) {
+      _subscriberConnecting.remove(key);
+      return;
+    }
+
+    lk.Room? subscriberRoom;
+    try {
+      final openId = await client.requestOpenIdToken(client.userID!, {});
+      final userId = client.userID!;
+      final deviceId = client.deviceID ?? '';
+      final matrixRoom = client.getRoomById(widget.roomId);
+      final subscription = await LiveKitService.getSubscriberCredentials(
+        openId: openId,
+        roomId: widget.roomId,
+        slotId: liveKitSlotId(matrixRoom?.ownMatrixRtcMembership),
+        memberId: '$userId:$deviceId',
+        userId: userId,
+        deviceId: deviceId,
+        jwtServiceUrl: serviceUrl,
+        client: client.httpClient,
+      );
+      if (_disposed) return;
+
+      final keyProvider = _activeKeyProvider;
+      subscriberRoom = lk.Room(
+        roomOptions: lk.RoomOptions(
+          adaptiveStream: true,
+          dynacast: true,
+          encryption: keyProvider == null
+              ? null
+              : lk.E2EEOptions(keyProvider: keyProvider),
+        ),
+      );
+      _attachSubscriberListeners(subscriberRoom);
+      await subscriberRoom.connect(subscription.url, subscription.jwt);
+      if (_disposed) {
+        await _disposeSubscriberRoom(subscriberRoom);
+        subscriberRoom = null;
+        return;
+      }
+      LiveKitCallManager().subscriberRooms[key] = subscriberRoom;
+      Logs().d('LiveKit subscriber connected: $serviceUrl');
+    } catch (e) {
+      Logs().d('LiveKit subscriber FAIL for $serviceUrl: $e');
+      if (subscriberRoom != null) {
+        await _disposeSubscriberRoom(subscriberRoom);
+      }
+    } finally {
+      _subscriberConnecting.remove(key);
+      if (mounted && !_disposed) setState(() {});
+      LiveKitCallManager().refreshParticipantCount();
+    }
+  }
+
+  void _attachSubscriberListeners(lk.Room room) {
+    room.addListener(_onSubscriberRoomUpdate);
+    room.events.on<lk.ParticipantConnectedEvent>(
+      (_) => _onSubscriberRoomUpdate(),
+    );
+    room.events.on<lk.ParticipantDisconnectedEvent>(
+      (_) => _onSubscriberRoomUpdate(),
+    );
+    room.events.on<lk.TrackSubscribedEvent>((_) => _onSubscriberRoomUpdate());
+    room.events.on<lk.TrackUnsubscribedEvent>((_) => _onSubscriberRoomUpdate());
+    room.events.on<lk.TrackPublishedEvent>((_) => _onSubscriberRoomUpdate());
+    room.events.on<lk.TrackE2EEStateEvent>(_onSubscriberE2eeState);
+  }
+
+  void _onSubscriberRoomUpdate() {
+    if (!mounted || _disposed) return;
+    setState(() {});
+    LiveKitCallManager().refreshParticipantCount();
+  }
+
+  void _onSubscriberE2eeState(lk.TrackE2EEStateEvent event) {
+    final state = event.state;
+    if (state != lk.E2EEState.kMissingKey &&
+        state != lk.E2EEState.kDecryptionFailed &&
+        state != lk.E2EEState.kInternalError) {
+      return;
+    }
+    _resyncRemoteE2ee(event.participant.identity);
+  }
+
+  Future<void> _disposeSubscriberRoom(lk.Room room) async {
+    try {
+      room.removeListener(_onSubscriberRoomUpdate);
+    } catch (_) {}
+    try {
+      await room.disconnect();
+    } catch (_) {}
+    try {
+      await room.dispose();
+    } catch (_) {}
+  }
+
+  Future<void> _disposeSubscriberRooms() async {
+    final manager = LiveKitCallManager();
+    final rooms = manager.subscriberRooms.values.toList();
+    manager.subscriberRooms.clear();
+    _subscriberConnecting.clear();
+    for (final room in rooms) {
+      await _disposeSubscriberRoom(room);
+    }
+    manager.refreshParticipantCount();
+  }
+
+  List<lk.RemoteParticipant> get _remoteParticipants {
+    final participants = <lk.RemoteParticipant>[];
+    final seen = <String>{};
+    for (final participant
+        in _room?.remoteParticipants.values ?? const <lk.RemoteParticipant>[]) {
+      if (seen.add(participant.identity)) participants.add(participant);
+    }
+    for (final room in LiveKitCallManager().subscriberRooms.values) {
+      for (final participant in room.remoteParticipants.values) {
+        // Subscriber connections carry a hashed local identity; only match
+        // remote publishers that correspond to a known call membership.
+        if (!_knownMemberIdentities.contains(participant.identity)) continue;
+        if (seen.add(participant.identity)) participants.add(participant);
+      }
+    }
+    return participants;
+  }
+
   /// Re-applies the latest known remote encryption key index for [identity]
-  /// to its existing frame cryptors.
+  /// to its existing frame cryptors across all active LiveKit connections.
   ///
   /// Setting a key on the [lk.BaseKeyProvider] only stores the material;
   /// already-created cryptors keep using their configured index. Without
   /// this, tracks subscribed before the key arrived stay undecryptable.
   Future<void> _resyncRemoteE2ee(String identity) async {
-    final room = _room;
-    final keyProvider = _keyProvider;
-    if (room == null || keyProvider == null) return;
+    final keyProvider = _activeKeyProvider;
+    if (keyProvider == null) return;
     final index = keyProvider.getLatestIndex(identity);
     Logs().d('DEBUG: resyncing e2ee cryptor index for $identity -> $index');
-    try {
-      await room.e2eeManager?.setKeyIndex(index, participantIdentity: identity);
-    } catch (e) {
-      Logs().d('DEBUG: e2ee resync failed for $identity: $e');
+    for (final room in _allRooms) {
+      try {
+        await room.e2eeManager?.setKeyIndex(
+          index,
+          participantIdentity: identity,
+        );
+      } catch (e) {
+        Logs().d('DEBUG: e2ee resync failed for $identity: $e');
+      }
     }
   }
 
@@ -741,6 +953,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
   ) async {
     _membershipRefreshTimer?.cancel();
     _membershipRefreshTimer = null;
+    await _disposeSubscriberRooms();
     try {
       await room?.localParticipant?.setCameraEnabled(false);
     } catch (_) {}
@@ -781,6 +994,11 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _room?.removeListener(_onRoomUpdate);
+    for (final subscriberRoom in LiveKitCallManager().subscriberRooms.values) {
+      try {
+        subscriberRoom.removeListener(_onSubscriberRoomUpdate);
+      } catch (_) {}
+    }
     ForegroundTaskManager.stopTask(taskType: .livekitCall);
     super.dispose();
   }
@@ -853,7 +1071,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
 
   Widget _buildCallUI() {
     final theme = Theme.of(context);
-    final participants = _room?.remoteParticipants.values.toList() ?? [];
+    final participants = _remoteParticipants;
 
     final screenShares = <lk.RemoteParticipant>[];
     for (final p in participants) {
@@ -1130,8 +1348,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
 
   void _showScreenSharePicker() {
     final theme = Theme.of(context);
-    final participants =
-        _room?.remoteParticipants.values.toList() ?? <lk.RemoteParticipant>[];
+    final participants = _remoteParticipants;
     final sharers = participants
         .where(
           (p) => p.videoTrackPublications.any(
@@ -1836,6 +2053,16 @@ Future<void> openLiveKitCall(
   // The old call will disconnect when the user hangs it up, or if LiveKitClient manages one room at a time, it might fail or replace.
   // But to avoid leaking, let's at least clean up the manager.
   if (manager.isInCall && manager.currentRoomId != roomId) {
+    final subscribers = manager.subscriberRooms.values.toList();
+    manager.subscriberRooms.clear();
+    for (final subscriber in subscribers) {
+      try {
+        await subscriber.disconnect();
+      } catch (_) {}
+      try {
+        await subscriber.dispose();
+      } catch (_) {}
+    }
     try {
       await manager.room?.localParticipant?.setCameraEnabled(false);
       await manager.room?.localParticipant?.setMicrophoneEnabled(false);
@@ -1854,7 +2081,14 @@ Future<void> openLiveKitCall(
   final userId = client.userID!;
   final ownMemberId = '$userId:$deviceId';
 
-  final urls = <String>{};
+  List<Uri> trustedUrls;
+  try {
+    trustedUrls = await client.getLiveKitServiceUrls();
+  } catch (_) {
+    trustedUrls = const [];
+  }
+
+  final memberUrls = <String>[];
 
   // Prefer the LiveKit instances that the currently ACTIVE members are
   // actually using. getActiveMatrixRtcMembers() expiry-filters the member
@@ -1866,50 +2100,12 @@ Future<void> openLiveKitCall(
     if (membershipId == null || membershipId == ownMemberId) continue;
     for (final focus in member.fociPreferred) {
       if (focus.type == 'livekit' && focus.livekitServiceUrl.isNotEmpty) {
-        urls.add(focus.livekitServiceUrl);
+        memberUrls.add(focus.livekitServiceUrl);
       }
     }
   }
 
-  // Fall back to our homeserver's advertised instance (or the configured
-  // custom LiveKit instance, if set).
-  try {
-    urls.addAll(await client.getLiveKitServiceUrls());
-  } catch (_) {}
-
-  // Last resort: scan ALL raw member state events (including expired or
-  // unparsable ones). These may be stale, so they must come last.
-  final callMembers = room.states['org.matrix.msc3401.call.member'];
-  if (callMembers != null && callMembers.isNotEmpty) {
-    for (final entry in callMembers.entries) {
-      final content = entry.value.content;
-      if (content.isEmpty) continue;
-      final fociPreferred = content['foci_preferred'] as List?;
-      for (final f in fociPreferred ?? []) {
-        final fMap = f as Map?;
-        if (fMap?['type'] == 'livekit') {
-          final url = fMap!['livekit_service_url'] as String?;
-          if (url != null) urls.add(url);
-        }
-      }
-      final focusActive = content['focus_active'] as Map?;
-      if (focusActive?['type'] == 'livekit') {
-        final url = focusActive!['livekit_service_url'] as String?;
-        if (url != null) urls.add(url);
-      }
-    }
-  }
-
-  try {
-    if (urls.isEmpty) {
-      final wellKnown = await client.getWellknown();
-      final homeserverUrl = wellKnown.mHomeserver.baseUrl.toString().replaceAll(
-        RegExp(r'/+$'),
-        '',
-      );
-      urls.add('$homeserverUrl/livekit-jwt-service');
-    }
-  } catch (_) {}
+  final urls = prioritizeTrustedLiveKitServiceUrls(memberUrls, trustedUrls);
 
   if (urls.isEmpty) {
     if (context.mounted) {

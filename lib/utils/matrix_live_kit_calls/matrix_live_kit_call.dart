@@ -7,16 +7,20 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
+import 'package:extera_next/utils/matrix_live_kit_calls/livekit_service_url.dart';
 
 extension MatrixRtcClientExtension on Client {
-  Future<List<String>> getLiveKitServiceUrls() async {
+  Future<List<Uri>> getLiveKitServiceUrls() async {
     if (AppSettings.customLiveKitInstance.value.isNotEmpty) {
-      return [AppSettings.customLiveKitInstance.value];
+      return normalizeLiveKitServiceUrls([
+        AppSettings.customLiveKitInstance.value,
+      ]);
     }
     final wellKnown = await getWellknown();
     final rtcFociMap = wellKnown.additionalProperties
@@ -25,17 +29,29 @@ extension MatrixRtcClientExtension on Client {
           TryGet.silent,
         ); // Famedly style
     if (rtcFociMap != null) {
-      return [?rtcFociMap.tryGet<String>('livekit_service_url')];
+      final urls = normalizeLiveKitServiceUrls([
+        rtcFociMap.tryGet<String>('livekit_service_url'),
+      ]);
+      if (urls.isNotEmpty) return urls;
     }
 
     // TODO: Also query /_matrix/client/unstable/org.matrix.msc4143/rtc/transports
 
-    return wellKnown.additionalProperties
-            .tryGetList<Map<String, Object?>>('org.matrix.msc4143.rtc_foci')
-            ?.map((foci) => foci.tryGet<String>('livekit_service_url'))
-            .whereType<String>()
-            .toList() ??
-        [];
+    final advertisedUrls = normalizeLiveKitServiceUrls(
+      wellKnown.additionalProperties
+              .tryGetList<Map<String, Object?>>('org.matrix.msc4143.rtc_foci')
+              ?.map((foci) => foci.tryGet<String>('livekit_service_url')) ??
+          const [],
+    );
+    if (advertisedUrls.isNotEmpty) return advertisedUrls;
+
+    final homeserverUrl = normalizeLiveKitServiceUrl(
+      wellKnown.mHomeserver.baseUrl,
+    );
+    if (homeserverUrl == null) return [];
+    return normalizeLiveKitServiceUrls([
+      homeserverUrl.replace(path: '${homeserverUrl.path}/livekit-jwt-service'),
+    ]);
   }
 
   Stream<CallKeysEvent> get onCallEncryptionKeys => onToDeviceEvent.stream
@@ -58,7 +74,11 @@ extension MatrixRtcRoomExtension on Room {
       if (event is! Event) return false;
       try {
         final validContent = MatrixRtcCallMember.fromJson(event.content);
-        if (validContent.focusActive?.type != 'livekit') return false;
+        if (validContent.application != 'm.call' ||
+            validContent.scope != 'm.room' ||
+            validContent.focusActive?.type != 'livekit') {
+          return false;
+        }
         final expiresAt = (validContent.createdAt ?? event.originServerTs).add(
           validContent.expires,
         );
@@ -220,18 +240,13 @@ extension MatrixRtcRoomExtension on Room {
       );
     }
     Logs().d('[Join MatrixRtc Call] (1/5) Get LiveKit Backend Urls...');
-    final urls = await client.getLiveKitServiceUrls();
-
-    final memberUrls =
-        states[MatrixRtcCallMember.eventType]?.values
-            .map(
-              (state) => MatrixRtcCallMember.fromJson(
-                state.content,
-              ).fociPreferred.map((focus) => focus.livekitServiceUrl),
-            )
-            .fold<List<String>>([], (urls, foci) => [...urls, ...foci]) ??
-        [];
-    urls.addAll(memberUrls);
+    final trustedUrls = await client.getLiveKitServiceUrls();
+    final memberUrls = getActiveMatrixRtcMembers().expand(
+      (member) => member.fociPreferred
+          .where((focus) => focus.type == 'livekit')
+          .map((focus) => focus.livekitServiceUrl),
+    );
+    final urls = prioritizeTrustedLiveKitServiceUrls(memberUrls, trustedUrls);
     if (urls.isEmpty) {
       throw Exception('This server does not support livekit calls!');
     }
@@ -244,7 +259,7 @@ extension MatrixRtcRoomExtension on Room {
           .map(
             (url) => MatrixRtcFocusPreferred(
               type: 'livekit',
-              livekitServiceUrl: url,
+              livekitServiceUrl: url.toString(),
               livekitAlias: id,
             ),
           )
@@ -270,14 +285,17 @@ extension MatrixRtcRoomExtension on Room {
         Logs().d(
           '[Join MatrixRtc Call] (4/5) Try authenticate to LiveKit instance $url...',
         );
-        final response = await client.httpClient.post(
-          Uri.parse('${url.replaceAll(RegExp(r'/+$'), '')}/sfu/get'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
+        final request = http.Request('POST', liveKitCredentialsEndpoint(url))
+          ..followRedirects = false
+          ..maxRedirects = 0
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode({
             'room': id,
             'openid_token': openIdCredentials.toJson(),
             'device_id': client.deviceID,
-          }),
+          });
+        final response = await http.Response.fromStream(
+          await client.httpClient.send(request),
         );
         if (response.statusCode != 200) {
           throw Exception(response.reasonPhrase ?? response.body);
