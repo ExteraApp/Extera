@@ -28,7 +28,6 @@ class ChatSearchImagesTab extends StatelessWidget {
     return StreamBuilder(
       stream: searchStream,
       builder: (context, snapshot) {
-        final theme = Theme.of(context);
         final events = snapshot.data?.$1;
         if (searchStream == null || events == null) {
           return Column(
@@ -67,115 +66,170 @@ class ChatSearchImagesTab extends StatelessWidget {
 
         const padding = 8.0;
 
-        return ListView.builder(
-          itemCount: eventsByMonth.length + 1,
-          itemBuilder: (context, i) {
-            if (i == eventsByMonth.length) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(
+        return CustomScrollView(
+          slivers: [
+            ...eventsByMonthList.map(
+              (monthEntry) => SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _GalleryMonthHeader(monthKey: monthEntry.key),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.all(padding),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            mainAxisSpacing: padding,
+                            crossAxisSpacing: padding,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => _GalleryTile(
+                          event: monthEntry.value[index],
+                          borderRadius: borderRadius,
+                        ),
+                        childCount: monthEntry.value.length,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (snapshot.connectionState != ConnectionState.done)
+              const SliverToBoxAdapter(
+                child: Padding(
                   padding: EdgeInsets.all(16.0),
                   child: Center(
                     child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   ),
-                );
-              }
-              final nextBatch = snapshot.data?.$2;
-              if (nextBatch == null) {
-                return const SizedBox.shrink();
-              }
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      backgroundColor: theme.colorScheme.secondaryContainer,
-                      foregroundColor: theme.colorScheme.onSecondaryContainer,
-                    ),
-                    onPressed: () => startSearch(
-                      prevBatch: nextBatch,
-                      previousSearchResult: events,
-                    ),
-                    icon: const Icon(Icons.arrow_downward_outlined),
-                    label: Text(L10n.of(context).searchMore),
-                  ),
                 ),
-              );
-            }
-
-            final monthEvents = eventsByMonthList[i].value;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(height: 1, color: theme.dividerColor),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(
-                        DateFormat.yMMMM(
-                          Localizations.localeOf(context).languageCode,
-                        ).format(eventsByMonthList[i].key),
-                        style: theme.textTheme.labelSmall,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(height: 1, color: theme.dividerColor),
-                    ),
-                  ],
-                ),
-                GridView.count(
-                  physics: const NeverScrollableScrollPhysics(),
-                  shrinkWrap: true,
-                  mainAxisSpacing: padding,
-                  crossAxisSpacing: padding,
-                  clipBehavior: Clip.hardEdge,
-                  padding: const EdgeInsets.all(padding),
-                  crossAxisCount: 3,
-                  children: monthEvents.map((event) {
-                    if (event.messageType == MessageTypes.Video) {
-                      return Material(
-                        clipBehavior: Clip.hardEdge,
-                        borderRadius: borderRadius,
-                        child: EventVideoPlayer(
-                          event,
-                          theme.colorScheme.onSurface,
-                          theme.colorScheme.primary,
-                          layout: .bubbles,
-                        ),
-                      );
-                    }
-                    return InkWell(
-                      onTap: () => showDialog(
-                        context: context,
-                        useRootNavigator: false,
-                        builder: (_) =>
-                            ImageViewer(event, outerContext: context),
-                      ),
-                      borderRadius: borderRadius,
-                      child: Material(
-                        clipBehavior: Clip.hardEdge,
-                        borderRadius: borderRadius,
-                        child: MxcImage(
-                          event: event,
-                          width: 128,
-                          height: 128,
-                          fit: BoxFit.cover,
-                          animated: true,
-                          isThumbnail: true,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            );
-          },
+              )
+            else
+              _GallerySearchMoreSliver(
+                nextBatch: snapshot.data?.$2,
+                startSearch: startSearch,
+                events: events,
+              ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _GallerySearchMoreSliver extends StatelessWidget {
+  final String? nextBatch;
+  final void Function({String? prevBatch, List<Event>? previousSearchResult})
+  startSearch;
+  final List<Event> events;
+
+  const _GallerySearchMoreSliver({
+    required this.nextBatch,
+    required this.startSearch,
+    required this.events,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (nextBatch == null) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    final theme = Theme.of(context);
+    return SliverToBoxAdapter(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              foregroundColor: theme.colorScheme.onSecondaryContainer,
+            ),
+            onPressed: () =>
+                startSearch(prevBatch: nextBatch, previousSearchResult: events),
+            icon: const Icon(Icons.arrow_downward_outlined),
+            label: Text(L10n.of(context).searchMore),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GalleryMonthHeader extends StatelessWidget {
+  final DateTime monthKey;
+
+  const _GalleryMonthHeader({required this.monthKey});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(child: Container(height: 1, color: theme.dividerColor)),
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Text(
+                DateFormat.yMMMM(
+                  Localizations.localeOf(context).languageCode,
+                ).format(monthKey),
+                style: theme.textTheme.labelSmall,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            Expanded(child: Container(height: 1, color: theme.dividerColor)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _GalleryTile extends StatelessWidget {
+  final Event event;
+  final BorderRadius borderRadius;
+
+  const _GalleryTile({required this.event, required this.borderRadius});
+
+  @override
+  Widget build(BuildContext context) {
+    if (event.messageType == MessageTypes.Video) {
+      return Material(
+        clipBehavior: Clip.hardEdge,
+        borderRadius: borderRadius,
+        child: EventVideoPlayer(
+          event,
+          Theme.of(context).colorScheme.onSurface,
+          Theme.of(context).colorScheme.primary,
+          layout: .bubbles,
+        ),
+      );
+    }
+    return InkWell(
+      onTap: () => showDialog(
+        context: context,
+        useRootNavigator: false,
+        builder: (_) => ImageViewer(event, outerContext: context),
+      ),
+      borderRadius: borderRadius,
+      child: Material(
+        clipBehavior: Clip.hardEdge,
+        borderRadius: borderRadius,
+        child: MxcImage(
+          event: event,
+          uri: event.isAttachmentEncrypted
+              ? null
+              : event.attachmentOrThumbnailMxcUrl(getThumbnail: true),
+          width: 128,
+          height: 128,
+          fit: BoxFit.cover,
+          animated: true,
+          isThumbnail: true,
+        ),
+      ),
     );
   }
 }

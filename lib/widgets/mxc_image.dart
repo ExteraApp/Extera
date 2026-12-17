@@ -117,6 +117,8 @@ class _MxcImageState extends State<MxcImage> {
               filterQuality: widget.isThumbnail
                   ? FilterQuality.low
                   : FilterQuality.medium,
+              cacheWidth: _cacheDimensionFor(widget.width, context),
+              cacheHeight: _cacheDimensionFor(widget.height, context),
               errorBuilder: (context, e, s) {
                 Logs().d('Unable to render mxc image', e, s);
                 return SizedBox(
@@ -142,6 +144,18 @@ class _MxcImageState extends State<MxcImage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _tryLoad());
   }
 
+  int? _cacheDimensionFor(double? logical, BuildContext context) {
+    if (!widget.isThumbnail ||
+        logical == null ||
+        logical.isInfinite ||
+        logical <= 0) {
+      return null;
+    }
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final pixels = (logical * devicePixelRatio).round();
+    return pixels > 0 ? pixels : null;
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
     final client =
@@ -150,24 +164,32 @@ class _MxcImageState extends State<MxcImage> {
     final event = widget.event;
 
     if (uri != null) {
-      final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-      final width = widget.width;
-      final realWidth = width == null ? null : width * devicePixelRatio;
-      final height = widget.height;
-      final realHeight = height == null ? null : height * devicePixelRatio;
+      final useUri = event == null || !event.isAttachmentEncrypted
+          ? true
+          : event.hasThumbnail &&
+                !event.isThumbnailEncrypted &&
+                uri == event.thumbnailMxcUrl;
+      if (useUri) {
+        final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+        final width = widget.width;
+        final realWidth = width == null ? null : width * devicePixelRatio;
+        final height = widget.height;
+        final realHeight = height == null ? null : height * devicePixelRatio;
 
-      final remoteData = await client.downloadMxcCached(
-        uri,
-        width: realWidth,
-        height: realHeight,
-        thumbnailMethod: widget.thumbnailMethod,
-        isThumbnail: widget.isThumbnail,
-        animated: widget.animated,
-      );
-      if (!mounted) return;
-      setState(() {
-        _imageData = remoteData;
-      });
+        final remoteData = await client.downloadMxcCached(
+          uri,
+          width: realWidth,
+          height: realHeight,
+          thumbnailMethod: widget.thumbnailMethod,
+          isThumbnail: widget.isThumbnail,
+          animated: widget.animated,
+        );
+        if (!mounted) return;
+        setState(() {
+          _imageData = remoteData;
+        });
+        return;
+      }
     }
 
     if (event != null) {
