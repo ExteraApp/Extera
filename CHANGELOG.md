@@ -1,4 +1,5 @@
 ## Extera 26.6.3
+- Decode unpadded call encryption keys - fixes compatibility with Element Call (@marina)
 - Fix image aspect ratio
 
 ## Extera 26.6.2
