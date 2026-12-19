@@ -265,7 +265,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     _latestRemoteKeyIndex[identity] = index;
 
     await keyProvider.setRawKey(
-      base64Decode(callKeys.keys.key),
+      base64Decode(base64.normalize(callKeys.keys.key)),
       participantId: identity,
       keyIndex: index,
     );
