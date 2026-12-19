@@ -1,3 +1,6 @@
+## Extera 26.6.3
+- Fix image aspect ratio
+
 ## Extera 26.6.2
 - Chat search tab optimisations
 - Fix notifications on Android
