@@ -118,7 +118,6 @@ class _MxcImageState extends State<MxcImage> {
                   ? FilterQuality.low
                   : FilterQuality.medium,
               cacheWidth: _cacheDimensionFor(widget.width, context),
-              cacheHeight: _cacheDimensionFor(widget.height, context),
               errorBuilder: (context, e, s) {
                 Logs().d('Unable to render mxc image', e, s);
                 return SizedBox(
